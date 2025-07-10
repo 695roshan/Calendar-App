@@ -1,4 +1,4 @@
-	package com.calendar_app.calendar_app;
+package com.calendar_app.calendar_app;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
