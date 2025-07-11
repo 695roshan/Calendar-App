@@ -6,12 +6,16 @@ import java.time.LocalDateTime;
 // It has setters and getters for all fields, and it automatically generates equals(), hashCode(), and toString() methods.
 public record Event(
         Integer event_id,
+        Integer owner_id,
         String title,
         String description,
         LocalDateTime start_date,
         LocalDateTime end_date,
         String tag,
-        Repeat repeat) {
+        String location,
+        Repeat repeat,
+        boolean is_all_day,
+        String color) {
 
     public Event {
         if (event_id < 0 || description == null || title == null) {

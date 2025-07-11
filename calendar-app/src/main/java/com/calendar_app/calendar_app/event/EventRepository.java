@@ -18,13 +18,13 @@ public class EventRepository {
     }
 
     public List<Event> findAll() {
-        return jdbcClient.sql("SELECT * FROM event")
+        return jdbcClient.sql("SELECT * FROM events")
                 .query(Event.class)
                 .list();
     }
 
     public Optional<Event> findByEventId(Integer event_id) {
-        return jdbcClient.sql("SELECT * FROM event WHERE event_id = :event_id")
+        return jdbcClient.sql("SELECT * FROM events WHERE event_id = :event_id")
                 .param("event_id", event_id)
                 .query(Event.class)
                 .optional();
@@ -32,36 +32,45 @@ public class EventRepository {
 
     public void create(Event event) {
         var updated = jdbcClient
-                .sql("INSERT INTO event(event_id, title, description, start_date, end_date, tag, repeat) values(?, ?, ?, ?, ?, ?, ?)")
+                .sql("INSERT INTO events(event_id, owner_id, title, description, start_date, end_date, tag, location, repeat, is_all_day, color) values(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
                 .params(List.of(
                         event.event_id(),
+                        event.owner_id(),
                         event.title(),
                         event.description(),
                         event.start_date(),
                         event.end_date(),
                         event.tag(),
-                        event.repeat().toString()))
+                        event.location(),
+                        event.repeat().toString(),
+                        event.is_all_day(),
+                        event.color()
+                        ))
                 .update();
         Assert.state(updated == 1, "Failed to create event " + event.title());
     }
 
     public void update(Event event, Integer event_id) {
         var updated = jdbcClient
-                .sql("UPDATE event SET title=?, description=?, start_date=?, end_date=?, tag=?, repeat=? WHERE event_id=?")
+                .sql("UPDATE events SET owner_id=?, title=?, description=?, start_date=?, end_date=?, tag=?, location=?, repeat=?, is_all_day=?, color=? WHERE event_id=?")
                 .params(List.of(
+                        event.owner_id(),
                         event.title(),
                         event.description(),
                         event.start_date(),
                         event.end_date(),
                         event.tag(),
+                        event.location(),
                         event.repeat().toString(),
+                        event.is_all_day(),
+                        event.color(),
                         event_id))
                 .update();
         Assert.state(updated == 1, "Failed to update event " + event.title());
     }
 
     public void delete(Integer event_id) {
-        var updated = jdbcClient.sql("DELETE FROM event WHERE event_id= :event_id")
+        var updated = jdbcClient.sql("DELETE FROM events WHERE event_id= :event_id")
                 .param("event_id", event_id)
                 .update();
         Assert.state(updated == 1, "Failed to delete event with id " + event_id);
@@ -75,7 +84,7 @@ public class EventRepository {
     // }
 
     public int getLastEventId() {
-        return jdbcClient.sql("SELECT event_id FROM event ORDER BY event_id DESC LIMIT 1")
+        return jdbcClient.sql("SELECT event_id FROM events ORDER BY event_id DESC LIMIT 1")
                 .query()
                 .listOfRows()
                 .stream()
@@ -84,17 +93,24 @@ public class EventRepository {
                 .orElse(0);
     }
 
-    // public int count() {
-    // return jdbcClient.sql("SELECT * FROM task")
-    // .query()
-    // .listOfRows()
-    // .size();
-    // }
+    public List<Event> findByTitle(String title) {
+        return jdbcClient.sql("SELECT * FROM events WHERE title = :title")
+        .param("title", title)
+        .query(Event.class)
+        .list();
+    }
 
-    // public List<Task> findbyPriority(String priority) {
-    // return jdbcClient.sql("SELECT * FROM task WHERE priority = :priority")
-    // .param("priority", priority)
-    // .query(Task.class)
-    // .list();
-    // }
+    public List<Event> findByTag(String tag) {
+        return jdbcClient.sql("SELECT * FROM events WHERE tag = :tag")
+        .param("tag", tag)
+        .query(Event.class)
+        .list();
+    }
+
+    public List<Event> findByRecurrence(String repeat) {
+        return jdbcClient.sql("SELECT * FROM events WHERE repeat = :repeat")
+        .param("repeat", repeat)
+        .query(Event.class)
+        .list();
+    }
 }

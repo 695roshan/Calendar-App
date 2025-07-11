@@ -26,17 +26,17 @@ public class EventController {
         this.eventRepository = eventRepository;
     }
 
+    // Create a new event
+    @ResponseStatus(HttpStatus.CREATED)
+    @PostMapping("/api/events")
+    void create(@RequestBody Event event) {
+        eventRepository.create(event);
+    }
+
     // Get all the events in the table
     @GetMapping("/api/events")
     List<Event> findAll() {
         return eventRepository.findAll();
-    }
-
-    // Get the event_id of the last rows in the table (used in setting new event_id
-    // for future events)
-    @GetMapping("/api/events/getlasteventid")
-    int getLastEventId() {
-        return eventRepository.getLastEventId();
     }
 
     // Get the event in the table by event_id
@@ -49,11 +49,41 @@ public class EventController {
         return event.get();
     }
 
-    // Create a new event
-    @ResponseStatus(HttpStatus.CREATED)
-    @PostMapping("/api/events")
-    void create(@RequestBody Event event) {
-        eventRepository.create(event);
+    // Get the event_id of the last rows in the table (used in setting new event_id
+    // for future events)
+    @GetMapping("/api/events/getlasteventid")
+    int getLastEventId() {
+        return eventRepository.getLastEventId();
+    }
+
+    // Get all the events in the table having a specific title
+    @GetMapping("/api/events/getbytitle/{title}")
+    List<Event> findByTitle(@PathVariable String title) {
+        List<Event> events = eventRepository.findByTitle(title);
+        if (events.isEmpty()) {
+            throw new EventNotFoundException();
+        }
+        return events;
+    }
+
+    // Get all the events in the table having a specific tag
+    @GetMapping("/api/events/getbytag/{tag}")
+    List<Event> findByTag(@PathVariable String tag) {
+        List<Event> events = eventRepository.findByTag(tag);
+        if (events.isEmpty()) {
+            throw new EventNotFoundException();
+        }
+        return events;
+    }
+
+    // Get all the events in the table having a specific recurrence
+    @GetMapping("/api/events/getbyrecurrence/{recurrence}")
+    List<Event> findByRecurrence(@PathVariable String recurrence) {
+        List<Event> events = eventRepository.findByRecurrence(recurrence);
+        if (events.isEmpty()) {
+            throw new EventNotFoundException();
+        }
+        return events;
     }
 
     // Update an event
@@ -69,5 +99,4 @@ public class EventController {
     void delete(@PathVariable Integer event_id) {
         eventRepository.delete(event_id);
     }
-
 }
