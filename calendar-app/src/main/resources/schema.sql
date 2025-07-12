@@ -22,3 +22,13 @@ CREATE TABLE IF NOT EXISTS events (
     color VARCHAR(10),
     FOREIGN KEY (owner_id) REFERENCES users(id)
 );
+
+-- Create event_users table for sharing events across multiple users
+CREATE TABLE IF NOT EXISTS event_users (
+    event_id INT,
+    user_id INT,
+    can_edit BOOLEAN DEFAULT FALSE, -- permission level
+    PRIMARY KEY (event_id, user_id),
+    FOREIGN KEY (event_id) REFERENCES events(event_id) ON DELETE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
