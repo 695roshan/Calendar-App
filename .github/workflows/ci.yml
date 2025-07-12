@@ -21,12 +21,34 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      # 🧱 Build the app (but don't run tests yet)
-      - name: Compile without tests
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: calendar-app/src/main/resources/static/react-frontend/package-lock.json
+
+      # 🧱 Build the backend (but don't run tests yet)
+      - name: Compile backend without tests
         working-directory: calendar-app
         run: mvn clean install -DskipTests
 
-      # 🧪 Run unit & integration tests
-      - name: Run unit & integration tests
+      # 📦 Install frontend dependencies
+      - name: Install frontend dependencies
+        working-directory: calendar-app/src/main/resources/static/react-frontend
+        run: npm ci
+
+      # 🧪 Run backend unit & integration tests
+      - name: Run backend unit & integration tests
         working-directory: calendar-app
         run: mvn test
+
+      # 🧪 Run frontend tests
+      - name: Run frontend tests
+        working-directory: calendar-app/src/main/resources/static/react-frontend
+        run: npm test -- --coverage --watchAll=false --passWithNoTests
+
+      # 🏗️ Build frontend for production
+      - name: Build frontend
+        working-directory: calendar-app/src/main/resources/static/react-frontend
+        run: npm run build
