@@ -9,7 +9,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -27,6 +30,73 @@ class EventUserControllerIntTest {
     @BeforeEach
     void setUp() {
         baseUrl = "http://localhost:" + randomServerPort + "/api/eventusers";
+        
+        // Ensure required test data exists by making API calls to create users and events
+        setupTestData();
+    }
+    
+    private void setupTestData() {
+        // Create test users if they don't exist
+        createTestUser(1, "Test User", "testuser");
+        createTestUser(2, "Test User 2", "testuser2");
+        createTestUser(3, "Test User 3", "testuser3");
+        
+        // Create test events if they don't exist
+        createTestEvent(1, 1, "Test Event 1");
+        createTestEvent(2, 1, "Test Event 2");
+        createTestEvent(3, 2, "Test Event 3");
+    }
+    
+    private void createTestUser(int id, String name, String username) {
+        String userUrl = "http://localhost:" + randomServerPort + "/api/users";
+        // Create a simple user object (adjust based on your User model)
+        String userJson = String.format("""
+            {
+                "id": %d,
+                "name": "%s",
+                "username": "%s",
+                "password_hash": "test_hash",
+                "preferred_timezone": "UTC"
+            }
+            """, id, name, username);
+        
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            HttpEntity<String> request = new HttpEntity<>(userJson, headers);
+            restTemplate.postForEntity(userUrl, request, String.class);
+        } catch (Exception e) {
+            // User might already exist, ignore
+        }
+    }
+    
+    private void createTestEvent(int eventId, int ownerId, String title) {
+        String eventUrl = "http://localhost:" + randomServerPort + "/api/events";
+        // Create a simple event object (adjust based on your Event model)
+        String eventJson = String.format("""
+            {
+                "event_id": %d,
+                "owner_id": %d,
+                "title": "%s",
+                "description": "Test Description",
+                "start_date": "2025-01-01T10:00:00",
+                "end_date": "2025-01-01T11:00:00",
+                "tag": "test",
+                "location": "Test Location",
+                "repeat": "NONE",
+                "is_all_day": false,
+                "color": "#FF0000"
+            }
+            """, eventId, ownerId, title);
+        
+        try {
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            HttpEntity<String> request = new HttpEntity<>(eventJson, headers);
+            restTemplate.postForEntity(eventUrl, request, String.class);
+        } catch (Exception e) {
+            // Event might already exist, ignore
+        }
     }
 
     @AfterEach
