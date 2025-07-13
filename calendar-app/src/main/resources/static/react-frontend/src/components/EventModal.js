@@ -41,7 +41,7 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
         end_date: formatDateTimeLocal(endDate)
       });
     }
-  }, [event, date]);
+  }, [event, date, formData]);
 
   const formatDateTimeLocal = (date) => {
     const year = date.getFullYear();

@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { eventService } from '../services/api';
 import EventModal from './EventModal';
@@ -8,7 +7,6 @@ import './Calendar.css';
 
 const Calendar = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [events, setEvents] = useState([]);
   const [view, setView] = useState('month'); // 'day', 'week', 'month'
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -19,9 +17,9 @@ const Calendar = () => {
 
   useEffect(() => {
     fetchEvents();
-  }, [user]);
+  }, [fetchEvents]);
 
-  const fetchEvents = async () => {
+  const fetchEvents = useCallback(async () => {
     if (!user) return;
     
     setLoading(true);
@@ -36,7 +34,7 @@ const Calendar = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
   const handleDateClick = (date) => {
     setSelectedDate(date);
@@ -113,6 +111,10 @@ const Calendar = () => {
         newDate.setDate(newDate.getDate() + (direction * 7));
         break;
       case 'month':
+        newDate.setMonth(newDate.getMonth() + direction);
+        break;
+      default:
+        // Default to month view behavior
         newDate.setMonth(newDate.getMonth() + direction);
         break;
     }
