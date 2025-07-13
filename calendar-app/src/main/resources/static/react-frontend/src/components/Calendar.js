@@ -15,10 +15,6 @@ const Calendar = () => {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
 
-  useEffect(() => {
-    fetchEvents();
-  }, [fetchEvents]);
-
   const fetchEvents = useCallback(async () => {
     if (!user) return;
     
@@ -35,6 +31,10 @@ const Calendar = () => {
       setLoading(false);
     }
   }, [user]);
+
+  useEffect(() => {
+    fetchEvents();
+  }, [fetchEvents]);
 
   const handleDateClick = (date) => {
     setSelectedDate(date);
