@@ -1,16 +1,14 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
-import { AuthContext } from '../context/AuthContext';
+import userEvent from '@testing-library/user-event';
 import Dashboard from '../components/Dashboard';
+import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/api';
 
-// Mock the API service
-jest.mock('../services/api', () => ({
-  authService: {
-    changePassword: jest.fn(),
-  }
-}));
+// Mock the context and services
+jest.mock('../context/AuthContext');
+jest.mock('../services/api');
 
 // Mock useNavigate
 const mockNavigate = jest.fn();
@@ -19,81 +17,484 @@ jest.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
 }));
 
-// Mock AuthContext with a logged-in user
-const mockUser = {
-  id: 1,
-  name: 'Test User',
-  username: 'testuser',
-  preferred_timezone: 'UTC'
-};
-
-const MockAuthProvider = ({ children }) => {
-  const mockAuthValue = {
-    user: mockUser,
-    isAuthenticated: true,
-    logout: jest.fn(() => mockNavigate('/login')),
-    updateUser: jest.fn()
+describe('Dashboard', () => {
+  const mockUser = {
+    id: 1,
+    name: 'John Doe',
+    username: 'john.doe@example.com',
+    preferred_timezone: 'America/New_York'
   };
+  
+  const mockLogout = jest.fn();
 
-  return (
-    <AuthContext.Provider value={mockAuthValue}>
-      {children}
-    </AuthContext.Provider>
-  );
-};
-
-const renderWithProviders = (component) => {
-  return render(
-    <BrowserRouter>
-      <MockAuthProvider>
-        {component}
-      </MockAuthProvider>
-    </BrowserRouter>
-  );
-};
-
-describe('Dashboard Component', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    useAuth.mockReturnValue({
+      user: mockUser,
+      logout: mockLogout
+    });
   });
 
-  test('renders user information', () => {
-    renderWithProviders(<Dashboard />);
-    
-    expect(screen.getByText('Welcome, Test User!')).toBeInTheDocument();
-    expect(screen.getByText('testuser')).toBeInTheDocument();
-    expect(screen.getByText('UTC')).toBeInTheDocument();
+  const renderComponent = () => {
+    return render(
+      <BrowserRouter>
+        <Dashboard />
+      </BrowserRouter>
+    );
+  };
+
+  describe('Initial Rendering', () => {
+    test('renders welcome message with user name', () => {
+      renderComponent();
+      
+      expect(screen.getByText('Welcome, John Doe!')).toBeInTheDocument();
+    });
+
+    test('displays user profile information', () => {
+      renderComponent();
+      
+      expect(screen.getByText('Your Profile')).toBeInTheDocument();
+      expect(screen.getByText('Name:')).toBeInTheDocument();
+      expect(screen.getByText('John Doe')).toBeInTheDocument();
+      expect(screen.getByText('Username:')).toBeInTheDocument();
+      expect(screen.getByText('john.doe@example.com')).toBeInTheDocument();
+      expect(screen.getByText('Timezone:')).toBeInTheDocument();
+      expect(screen.getByText('America/New_York')).toBeInTheDocument();
+    });
+
+    test('shows calendar and logout buttons', () => {
+      renderComponent();
+      
+      expect(screen.getByRole('button', { name: /calendar/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /logout/i })).toBeInTheDocument();
+    });
+
+    test('shows change password button initially', () => {
+      renderComponent();
+      
+      expect(screen.getByRole('button', { name: /change password/i })).toBeInTheDocument();
+    });
+
+    test('does not show password change form initially', () => {
+      renderComponent();
+      
+      expect(screen.queryByLabelText('Current Password')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('New Password')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Confirm New Password')).not.toBeInTheDocument();
+    });
   });
 
-  test('shows change password form when button clicked', () => {
-    renderWithProviders(<Dashboard />);
-    
-    fireEvent.click(screen.getByText('Change Password'));
-    
-    expect(screen.getByLabelText(/current password/i)).toBeInTheDocument();
-    expect(screen.getByLabelText('New Password')).toBeInTheDocument();
-    expect(screen.getByLabelText('Confirm New Password')).toBeInTheDocument();
+  describe('Authentication and Navigation', () => {
+    test('redirects to login when user is not authenticated', () => {
+      useAuth.mockReturnValue({
+        user: null,
+        logout: mockLogout
+      });
+      
+      renderComponent();
+      
+      expect(mockNavigate).toHaveBeenCalledWith('/login');
+    });
+
+    test('navigates to calendar when calendar button is clicked', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const calendarButton = screen.getByRole('button', { name: /calendar/i });
+      await user.click(calendarButton);
+      
+      expect(mockNavigate).toHaveBeenCalledWith('/calendar');
+    });
+
+    test('logs out and navigates to login when logout button is clicked', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const logoutButton = screen.getByRole('button', { name: /logout/i });
+      await user.click(logoutButton);
+      
+      expect(mockLogout).toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith('/login');
+    });
   });
 
-  test('validates password confirmation', async () => {
-    renderWithProviders(<Dashboard />);
-    
-    fireEvent.click(screen.getByText('Change Password'));
-    
-    fireEvent.change(screen.getByLabelText(/current password/i), {
-      target: { value: 'oldpassword' }
+  describe('Password Change Feature', () => {
+    test('shows password change form when change password button is clicked', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      expect(screen.getByText('Change Password')).toBeInTheDocument();
+      expect(screen.getByLabelText('Current Password')).toBeInTheDocument();
+      expect(screen.getByLabelText('New Password')).toBeInTheDocument();
+      expect(screen.getByLabelText('Confirm New Password')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /update password/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /cancel/i })).toBeInTheDocument();
     });
-    fireEvent.change(screen.getByLabelText('New Password'), {
-      target: { value: 'newpassword123' }
+
+    test('hides change password button when form is shown', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      expect(screen.queryByRole('button', { name: /^change password$/i })).not.toBeInTheDocument();
     });
-    fireEvent.change(screen.getByLabelText('Confirm New Password'), {
-      target: { value: 'differentpassword' }
+
+    test('cancels password change and hides form', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const cancelButton = screen.getByRole('button', { name: /cancel/i });
+      await user.click(cancelButton);
+      
+      expect(screen.queryByLabelText('Current Password')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /change password/i })).toBeInTheDocument();
     });
-    
-    fireEvent.click(screen.getByRole('button', { name: /update password/i }));
-    
-    await waitFor(() => {
+
+    test('shows error when passwords do not match', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      const newPassword = screen.getByLabelText('New Password');
+      const confirmPassword = screen.getByLabelText('Confirm New Password');
+      const updateButton = screen.getByRole('button', { name: /update password/i });
+      
+      await user.type(currentPassword, 'oldpassword');
+      await user.type(newPassword, 'newpassword123');
+      await user.type(confirmPassword, 'differentpassword');
+      await user.click(updateButton);
+      
       expect(screen.getByText('New passwords do not match')).toBeInTheDocument();
     });
+
+    test('shows error when new password is too short', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      const newPassword = screen.getByLabelText('New Password');
+      const confirmPassword = screen.getByLabelText('Confirm New Password');
+      const updateButton = screen.getByRole('button', { name: /update password/i });
+      
+      await user.type(currentPassword, 'oldpassword');
+      await user.type(newPassword, '123');
+      await user.type(confirmPassword, '123');
+      await user.click(updateButton);
+      
+      expect(screen.getByText('New password must be at least 8 characters')).toBeInTheDocument();
+    });
+
+    test('successfully changes password', async () => {
+      const user = userEvent.setup();
+      authService.changePassword.mockResolvedValue({});
+      
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      const newPassword = screen.getByLabelText('New Password');
+      const confirmPassword = screen.getByLabelText('Confirm New Password');
+      const updateButton = screen.getByRole('button', { name: /update password/i });
+      
+      await user.type(currentPassword, 'oldpassword');
+      await user.type(newPassword, 'newpassword123');
+      await user.type(confirmPassword, 'newpassword123');
+      await user.click(updateButton);
+      
+      await waitFor(() => {
+        expect(authService.changePassword).toHaveBeenCalledWith(
+          1,
+          'oldpassword',
+          'newpassword123'
+        );
+      });
+      
+      expect(screen.getByText('Password changed successfully!')).toBeInTheDocument();
+    });
+
+    test('handles password change error', async () => {
+      const user = userEvent.setup();
+      const errorMessage = 'Current password is incorrect';
+      authService.changePassword.mockRejectedValue(new Error(errorMessage));
+      
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      const newPassword = screen.getByLabelText('New Password');
+      const confirmPassword = screen.getByLabelText('Confirm New Password');
+      const updateButton = screen.getByRole('button', { name: /update password/i });
+      
+      await user.type(currentPassword, 'wrongpassword');
+      await user.type(newPassword, 'newpassword123');
+      await user.type(confirmPassword, 'newpassword123');
+      await user.click(updateButton);
+      
+      await waitFor(() => {
+        expect(screen.getByText(errorMessage)).toBeInTheDocument();
+      });
+    });
+
+    test('shows loading state during password change', async () => {
+      const user = userEvent.setup();
+      authService.changePassword.mockImplementation(() => new Promise(resolve => setTimeout(resolve, 100)));
+      
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      const newPassword = screen.getByLabelText('New Password');
+      const confirmPassword = screen.getByLabelText('Confirm New Password');
+      const updateButton = screen.getByRole('button', { name: /update password/i });
+      
+      await user.type(currentPassword, 'oldpassword');
+      await user.type(newPassword, 'newpassword123');
+      await user.type(confirmPassword, 'newpassword123');
+      await user.click(updateButton);
+      
+      expect(updateButton).toBeDisabled();
+      expect(screen.getByLabelText('loading')).toBeInTheDocument();
+    });
+
+    test('clears form data when cancelling', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      await user.type(currentPassword, 'test');
+      
+      const cancelButton = screen.getByRole('button', { name: /cancel/i });
+      await user.click(cancelButton);
+      
+      // Reopen form
+      const newChangePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(newChangePasswordButton);
+      
+      const newCurrentPassword = screen.getByLabelText('Current Password');
+      expect(newCurrentPassword.value).toBe('');
+    });
+
+    test('clears form data after successful password change', async () => {
+      const user = userEvent.setup();
+      authService.changePassword.mockResolvedValue({});
+      
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      const newPassword = screen.getByLabelText('New Password');
+      const confirmPassword = screen.getByLabelText('Confirm New Password');
+      const updateButton = screen.getByRole('button', { name: /update password/i });
+      
+      await user.type(currentPassword, 'oldpassword');
+      await user.type(newPassword, 'newpassword123');
+      await user.type(confirmPassword, 'newpassword123');
+      await user.click(updateButton);
+      
+      await waitFor(() => {
+        expect(screen.getByText('Password changed successfully!')).toBeInTheDocument();
+      });
+      
+      // Form should be hidden after successful change
+      expect(screen.queryByLabelText('Current Password')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /change password/i })).toBeInTheDocument();
+    });
   });
+
+  describe('Form Validation', () => {
+    test('form inputs are required', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      const newPassword = screen.getByLabelText('New Password');
+      const confirmPassword = screen.getByLabelText('Confirm New Password');
+      
+      expect(currentPassword).toHaveAttribute('required');
+      expect(newPassword).toHaveAttribute('required');
+      expect(confirmPassword).toHaveAttribute('required');
+    });
+
+    test('inputs have proper placeholder text', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      const newPassword = screen.getByLabelText('New Password');
+      const confirmPassword = screen.getByLabelText('Confirm New Password');
+      
+      expect(currentPassword).toHaveAttribute('placeholder', 'Enter current password');
+      expect(newPassword).toHaveAttribute('placeholder', 'Enter new password');
+      expect(confirmPassword).toHaveAttribute('placeholder', 'Confirm new password');
+    });
+  });
+
+  describe('Message Display', () => {
+    test('displays success message with success styling', async () => {
+      const user = userEvent.setup();
+      authService.changePassword.mockResolvedValue({});
+      
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      const newPassword = screen.getByLabelText('New Password');
+      const confirmPassword = screen.getByLabelText('Confirm New Password');
+      const updateButton = screen.getByRole('button', { name: /update password/i });
+      
+      await user.type(currentPassword, 'oldpassword');
+      await user.type(newPassword, 'newpassword123');
+      await user.type(confirmPassword, 'newpassword123');
+      await user.click(updateButton);
+      
+      await waitFor(() => {
+        const successMessage = screen.getByText('Password changed successfully!');
+        expect(successMessage).toBeInTheDocument();
+        
+        const messageDiv = screen.getByTestId('message');
+        expect(messageDiv).toHaveClass('success');
+      });
+    });
+
+    test('displays error message with error styling', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      const newPassword = screen.getByLabelText('New Password');
+      const confirmPassword = screen.getByLabelText('Confirm New Password');
+      const updateButton = screen.getByRole('button', { name: /update password/i });
+      
+      await user.type(currentPassword, 'oldpassword');
+      await user.type(newPassword, 'newpassword123');
+      await user.type(confirmPassword, 'differentpassword');
+      await user.click(updateButton);
+      
+      const errorMessage = screen.getByText('New passwords do not match');
+      expect(errorMessage).toBeInTheDocument();
+      
+      const messageDiv = screen.getByTestId('message');
+      expect(messageDiv).toHaveClass('error');
+    });
+
+    test('clears message when cancelling', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const currentPassword = screen.getByLabelText('Current Password');
+      const newPassword = screen.getByLabelText('New Password');
+      const confirmPassword = screen.getByLabelText('Confirm New Password');
+      const updateButton = screen.getByRole('button', { name: /update password/i });
+      
+      await user.type(currentPassword, 'oldpassword');
+      await user.type(newPassword, 'short');
+      await user.type(confirmPassword, 'short');
+      await user.click(updateButton);
+      
+      expect(screen.getByText('New password must be at least 8 characters')).toBeInTheDocument();
+      
+      const cancelButton = screen.getByRole('button', { name: /cancel/i });
+      await user.click(cancelButton);
+      
+      expect(screen.queryByText('New password must be at least 8 characters')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Edge Cases', () => {
+    test('handles user with missing timezone', () => {
+      useAuth.mockReturnValue({
+        user: { ...mockUser, preferred_timezone: undefined },
+        logout: mockLogout
+      });
+      
+      renderComponent();
+      
+      expect(screen.getByText('Timezone:')).toBeInTheDocument();
+      // Should not crash when timezone is undefined
+    });
+
+    test('handles user with empty name', () => {
+      useAuth.mockReturnValue({
+        user: { ...mockUser, name: '' },
+        logout: mockLogout
+      });
+      
+      renderComponent();
+      
+      expect(screen.getByText('Welcome, !')).toBeInTheDocument();
+    });
+
+    test('form submission without input change', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changePasswordButton = screen.getByRole('button', { name: /change password/i });
+      await user.click(changePasswordButton);
+      
+      const updateButton = screen.getByRole('button', { name: /update password/i });
+      await user.click(updateButton);
+      
+      // Should not call API with empty values
+      expect(authService.changePassword).not.toHaveBeenCalled();
+    });
+  });
+});
+
+// Add CSS classes helper for testing
+const addStylesForTesting = () => {
+  const style = document.createElement('style');
+  style.textContent = `
+    .message { }
+    .success { }
+    .error { }
+    .loading { }
+    .dashboard { }
+    .btn { }
+    .btn-primary { }
+    .btn-secondary { }
+  `;
+  document.head.appendChild(style);
+};
+
+beforeAll(() => {
+  addStylesForTesting();
 });

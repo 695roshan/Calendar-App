@@ -66,7 +66,7 @@ const UserProfileDropdown = () => {
         newPassword: '',
         confirmPassword: ''
       });
-      setShowPasswordChange(false);
+      // Don't close the modal immediately - let user see success message
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -88,23 +88,24 @@ const UserProfileDropdown = () => {
   };
 
   return (
-    <div className="user-profile-dropdown" ref={dropdownRef}>
+    <div className="user-profile-dropdown" ref={dropdownRef} data-testid="user-profile-dropdown">
       <button 
         className="profile-trigger"
         onClick={() => setIsOpen(!isOpen)}
         aria-label="User menu"
+        data-testid="profile-trigger"
       >
-        <div className="profile-avatar">
+        <div className="profile-avatar" data-testid="profile-avatar">
           {getUserInitials()}
         </div>
       </button>
 
       {isOpen && (
-        <div className="dropdown-menu">
+        <div className="dropdown-menu" data-testid="dropdown-menu">
           <div className="dropdown-header">
             <div className="user-info">
-              <div className="user-name">{user?.name}</div>
-              <div className="user-email">{user?.username}</div>
+              <div className="user-name" data-testid="user-name">{user?.name}</div>
+              <div className="user-email" data-testid="user-email">{user?.username}</div>
             </div>
           </div>
 
@@ -113,6 +114,7 @@ const UserProfileDropdown = () => {
           <button 
             className="dropdown-item"
             onClick={() => navigate('/dashboard')}
+            data-testid="view-profile-button"
           >
             <span className="item-icon">👤</span>
             View Profile
@@ -124,6 +126,7 @@ const UserProfileDropdown = () => {
               setShowPasswordChange(true);
               setIsOpen(false);
             }}
+            data-testid="change-password-button"
           >
             <span className="item-icon">🔒</span>
             Change Password
@@ -134,6 +137,7 @@ const UserProfileDropdown = () => {
           <button 
             className="dropdown-item logout-item"
             onClick={handleLogout}
+            data-testid="logout-button"
           >
             <span className="item-icon">🚪</span>
             Logout
@@ -143,8 +147,8 @@ const UserProfileDropdown = () => {
 
       {/* Password Change Modal */}
       {showPasswordChange && (
-        <div className="password-modal-overlay">
-          <div className="password-modal">
+        <div className="password-modal-overlay" data-testid="password-modal-overlay">
+          <div className="password-modal" data-testid="password-modal">
             <div className="modal-header">
               <h3>Change Password</h3>
               <button 
@@ -158,18 +162,20 @@ const UserProfileDropdown = () => {
                   });
                   setMessage('');
                 }}
+                data-testid="close-modal-button"
+                aria-label="Close modal"
               >
                 ×
               </button>
             </div>
 
             {message && (
-              <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`}>
+              <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`} data-testid="password-message">
                 {message}
               </div>
             )}
 
-            <form onSubmit={handlePasswordChange} className="password-form">
+            <form onSubmit={handlePasswordChange} className="password-form" data-testid="password-form">
               <div className="form-group">
                 <label htmlFor="currentPassword">Current Password</label>
                 <input
@@ -180,6 +186,7 @@ const UserProfileDropdown = () => {
                   onChange={handleInputChange}
                   placeholder="Enter current password"
                   required
+                  data-testid="current-password-input"
                 />
               </div>
 
@@ -193,6 +200,7 @@ const UserProfileDropdown = () => {
                   onChange={handleInputChange}
                   placeholder="Enter new password"
                   required
+                  data-testid="new-password-input"
                 />
               </div>
 
@@ -206,11 +214,12 @@ const UserProfileDropdown = () => {
                   onChange={handleInputChange}
                   placeholder="Confirm new password"
                   required
+                  data-testid="confirm-password-input"
                 />
               </div>
 
               <div className="modal-actions">
-                <button type="submit" disabled={loading} className="btn btn-primary">
+                <button type="submit" disabled={loading} className="btn btn-primary" data-testid="update-password-button">
                   {loading ? 'Updating...' : 'Update Password'}
                 </button>
                 <button 
@@ -225,6 +234,7 @@ const UserProfileDropdown = () => {
                     setMessage('');
                   }} 
                   className="btn btn-secondary"
+                  data-testid="cancel-password-button"
                 >
                   Cancel
                 </button>

@@ -213,7 +213,7 @@ const Calendar = () => {
     });
 
     return (
-      <div className="day-view">
+      <div className="day-view" data-testid="day-view">
         <div className="time-grid">
           {/* All-day events section */}
           {processedEvents.some(e => e.isAllDay) && (
@@ -379,7 +379,7 @@ const Calendar = () => {
     };
 
     return (
-      <div className="week-view">
+      <div className="week-view" data-testid="week-view">
         {/* All-day events section */}
         <div className="week-all-day-section">
           <div className="time-column-header">All day</div>
@@ -526,7 +526,7 @@ const Calendar = () => {
     }
 
     return (
-      <div className="month-view">
+      <div className="month-view" data-testid="month-view">
         <div className="month-header">
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
             <div key={day} className="month-day-header">{day}</div>
@@ -594,14 +594,14 @@ const Calendar = () => {
   if (loading) {
     return (
       <div className="calendar-loading">
-        <div className="loading-spinner"></div>
+        <div className="loading-spinner" data-testid="loading-spinner"></div>
         <p>Loading your calendar...</p>
       </div>
     );
   }
 
   return (
-    <div className="calendar-container">
+    <div className="calendar-container" data-testid="calendar-container">
       <div className="calendar-top-header">
         <h1>Calendar</h1>
         <UserProfileDropdown />
@@ -616,7 +616,7 @@ const Calendar = () => {
             ←
           </button>
           
-          <h2 className="calendar-title">{getDateString()}</h2>
+          <h2 className="calendar-title" data-testid="calendar-title">{getDateString()}</h2>
           
           <button 
             className="nav-btn" 
