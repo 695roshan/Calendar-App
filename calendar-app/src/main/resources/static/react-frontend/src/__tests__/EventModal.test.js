@@ -289,7 +289,10 @@ describe('EventModal Component', () => {
         start_date: '2025-07-13T10:00',
         end_date: '2025-07-13T11:00',
         is_all_day: false,
-        color: '#6b73ff'
+        color: '#6b73ff',
+        tag: 'personal',
+        location: '',
+        repeat: 'NONE'
       });
     });
 
@@ -308,10 +311,13 @@ describe('EventModal Component', () => {
       expect(onSave).toHaveBeenCalledWith({
         title: 'All Day Event',
         description: '',
-        start_date: '2025-07-13',
-        end_date: '2025-07-13',
+        start_date: '2025-07-13T00:00:00',
+        end_date: '2025-07-13T23:59:59',
         is_all_day: true,
-        color: '#6b73ff'
+        color: '#6b73ff',
+        tag: 'personal',
+        location: '',
+        repeat: 'NONE'
       });
     });
 

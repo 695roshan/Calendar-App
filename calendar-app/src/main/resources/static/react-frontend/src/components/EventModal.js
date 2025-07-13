@@ -81,6 +81,17 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
     return `${year}-${month}-${day}`;
   };
 
+  const formatDateTimeForBackend = (dateTimeString) => {
+    // Convert from "YYYY-MM-DDTHH:mm" to "YYYY-MM-DDTHH:mm:ss" if needed
+    if (dateTimeString && dateTimeString.includes('T') && !dateTimeString.includes(':00', dateTimeString.lastIndexOf(':'))) {
+      const parts = dateTimeString.split('T');
+      if (parts[1] && parts[1].split(':').length === 2) {
+        return dateTimeString + ':00';
+      }
+    }
+    return dateTimeString;
+  };
+
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
     
@@ -101,10 +112,10 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
         } else {
           // Converting FROM all-day: add default time if needed
           if (newStartDate && !newStartDate.includes('T')) {
-            newStartDate = newStartDate + 'T09:00';
+            newStartDate = newStartDate + 'T09:00:00';
           }
           if (newEndDate && !newEndDate.includes('T')) {
-            newEndDate = newEndDate + 'T10:00';
+            newEndDate = newEndDate + 'T10:00:00';
           }
         }
         
@@ -175,14 +186,17 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
     
     setErrorMessage(''); // Clear any previous errors
     
-    // Create event data object with only the fields tests expect
+    // Create event data object with all required fields for the backend
     const eventData = {
       title: formData.title,
       description: formData.description,
-      start_date: formData.start_date,
-      end_date: formData.end_date,
+      start_date: formData.is_all_day ? formData.start_date + 'T00:00:00' : formatDateTimeForBackend(formData.start_date),
+      end_date: formData.is_all_day ? formData.end_date + 'T23:59:59' : formatDateTimeForBackend(formData.end_date),
       is_all_day: formData.is_all_day,
-      color: formData.color
+      color: formData.color,
+      tag: formData.tag,
+      location: formData.location,
+      repeat: formData.repeat
     };
     
     onSave(eventData);
