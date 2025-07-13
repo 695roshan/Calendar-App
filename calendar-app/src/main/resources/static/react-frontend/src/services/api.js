@@ -196,10 +196,34 @@ export const eventService = {
   // Update event
   updateEvent: async (eventId, eventData) => {
     try {
+      console.log('Updating event with ID:', eventId);
+      console.log('Event data being sent:', JSON.stringify(eventData, null, 2));
+      console.log('Making PUT request to:', `/events/${eventId}`);
+      
       const response = await api.put(`/events/${eventId}`, eventData);
+      console.log('Update successful:', response);
       return response.data;
     } catch (error) {
-      throw new Error('Failed to update event');
+      console.error('Full error object:', error);
+      console.error('Error message:', error.message);
+      console.error('Error response:', error.response);
+      console.error('Error request:', error.request);
+      console.error('Error config:', error.config);
+      
+      if (error.response) {
+        // Server responded with error status
+        console.error('Response status:', error.response.status);
+        console.error('Response data:', error.response.data);
+        console.error('Response headers:', error.response.headers);
+      } else if (error.request) {
+        // Request was made but no response received
+        console.error('No response received:', error.request);
+      } else {
+        // Something else happened
+        console.error('Request setup error:', error.message);
+      }
+      
+      throw new Error(`Failed to update event: ${error.message}`);
     }
   },
 

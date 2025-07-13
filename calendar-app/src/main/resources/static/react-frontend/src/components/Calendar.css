@@ -263,6 +263,62 @@
   margin-top: 2px;
 }
 
+/* Repeated Events Styling */
+.repeated-event {
+  border-left: 3px solid rgba(255, 255, 255, 0.8) !important;
+  opacity: 0.9;
+}
+
+.repeat-indicator {
+  font-size: 0.8em;
+  margin-left: 4px;
+  opacity: 0.8;
+  font-weight: bold;
+}
+
+.month-event-item.repeated-event {
+  border-left: 2px solid rgba(255, 255, 255, 0.9);
+  position: relative;
+}
+
+.week-all-day-event.repeated-event,
+.all-day-event.repeated-event {
+  border-left: 3px solid rgba(255, 255, 255, 0.9);
+}
+
+.timed-event.repeated-event,
+.week-event-item.repeated-event {
+  border-left: 2px solid rgba(255, 255, 255, 0.9);
+}
+
+/* Tooltip styles for repeated events */
+.repeated-event:hover {
+  opacity: 1;
+  transform: scale(1.02);
+  transition: all 0.2s ease;
+}
+
+.repeated-event .event-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Animation for repeat indicator */
+.repeat-indicator {
+  animation: rotateRepeat 2s linear infinite;
+}
+
+@keyframes rotateRepeat {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Pause animation on hover */
+.repeated-event:hover .repeat-indicator {
+  animation-play-state: paused;
+}
+
 /* Week View */
 /* Week View - Clean Grid Layout */
 .week-view {

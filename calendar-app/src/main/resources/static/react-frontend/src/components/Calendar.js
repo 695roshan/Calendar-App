@@ -23,7 +23,9 @@ const Calendar = () => {
       // Since there's no endpoint for events by owner, we'll get all events
       // and filter them on the frontend
       const allEvents = await eventService.getAllEvents();
+      console.log('fetchEvents - allEvents from API:', allEvents);
       const userEvents = allEvents.filter(event => event.owner_id === user.id);
+      console.log('fetchEvents - userEvents after filtering:', userEvents);
       setEvents(userEvents);
     } catch (error) {
       console.error('Error fetching events:', error);
@@ -43,21 +45,46 @@ const Calendar = () => {
   };
 
   const handleEventClick = (event) => {
-    setSelectedEvent(event);
+    // If it's a repeated instance, find the original event
+    const originalEvent = event.isRepeatedInstance 
+      ? events.find(e => e.event_id === event.originalEventId)
+      : event;
+    
+    console.log('handleEventClick - event clicked:', event);
+    console.log('handleEventClick - originalEvent found:', originalEvent);
+    console.log('handleEventClick - setting selectedEvent to:', originalEvent || event);
+    
+    setSelectedEvent(originalEvent || event);
     setSelectedDate(null);
     setShowEventModal(true);
   };
 
   const handleEventSave = async (eventData) => {
     try {
+      console.log('handleEventSave - selectedEvent:', selectedEvent);
+      console.log('handleEventSave - eventData from modal:', eventData);
+      
       if (selectedEvent) {
-        // Update existing event - include the event_id and owner_id
+        // Get the actual event ID (not the repeated instance ID)
+        const actualEventId = selectedEvent.originalEventId || selectedEvent.event_id;
+        
+        console.log('handleEventSave - using event ID:', actualEventId);
+        
+        // Update existing event - ensure all fields are properly formatted
         const updateData = {
-          ...eventData,
-          event_id: selectedEvent.event_id,
-          owner_id: selectedEvent.owner_id
+          event_id: actualEventId,
+          owner_id: selectedEvent.owner_id,
+          title: eventData.title || '',
+          description: eventData.description || '',
+          start_date: eventData.start_date,
+          end_date: eventData.end_date,
+          tag: eventData.tag || '',
+          location: eventData.location || '',
+          repeat: eventData.repeat || 'NONE',
+          is_all_day: Boolean(eventData.is_all_day),
+          color: eventData.color || '#6b73ff'
         };
-        await eventService.updateEvent(selectedEvent.event_id, updateData);
+        await eventService.updateEvent(actualEventId, updateData);
       } else {
         // Create new event
         const lastEventId = await eventService.getLastEventId();
@@ -78,16 +105,154 @@ const Calendar = () => {
 
   const handleEventDelete = async (eventId) => {
     try {
-      await eventService.deleteEvent(eventId);
+      // For repeated instances, we need to get the original event ID
+      const actualEventId = selectedEvent?.originalEventId || selectedEvent?.event_id || eventId;
+      
+      console.log('handleEventDelete - eventId passed:', eventId);
+      console.log('handleEventDelete - selectedEvent:', selectedEvent);
+      console.log('handleEventDelete - using actual event ID:', actualEventId);
+      
+      await eventService.deleteEvent(actualEventId);
       fetchEvents();
       setShowEventModal(false);
     } catch (error) {
       console.error('Error deleting event:', error);
+      alert('Failed to delete event. Please try again.');
     }
   };
 
+  // Generate repeated event instances for a given date range
+  const generateRepeatedEvents = (events, startDate, endDate) => {
+    const repeatedEvents = [];
+    
+    events.forEach(event => {
+      const eventStart = new Date(event.start_date);
+      const eventEnd = new Date(event.end_date);
+      
+      if (event.repeat === 'NONE' || !event.repeat) {
+        // For non-repeating events, add only if they fall within the date range
+        // Use a more lenient date comparison that considers the event might span multiple days
+        if ((eventStart >= startDate && eventStart <= endDate) || 
+            (eventEnd >= startDate && eventEnd <= endDate) ||
+            (eventStart <= startDate && eventEnd >= endDate)) {
+          repeatedEvents.push(event);
+        }
+        return;
+      }
+      
+      const eventDuration = eventEnd.getTime() - eventStart.getTime();
+      
+      // Calculate repeat interval in milliseconds
+      let intervalMs = 0;
+      switch (event.repeat) {
+        case 'HOURLY':
+          intervalMs = 60 * 60 * 1000; // 1 hour
+          break;
+        case 'DAILY':
+          intervalMs = 24 * 60 * 60 * 1000; // 1 day
+          break;
+        case 'WEEKLY':
+          intervalMs = 7 * 24 * 60 * 60 * 1000; // 1 week
+          break;
+        case 'MONTHLY':
+          intervalMs = 30 * 24 * 60 * 60 * 1000; // Approximate 1 month
+          break;
+        case 'YEARLY':
+          intervalMs = 365 * 24 * 60 * 60 * 1000; // Approximate 1 year
+          break;
+        default:
+          repeatedEvents.push(event);
+          return;
+      }
+      
+      // Generate instances within the date range
+      let currentEventStart = new Date(eventStart);
+      let instanceCount = 0;
+      // Set reasonable limits based on repeat type to prevent infinite loops
+      // while still allowing sufficient repetitions for practical use
+      let maxInstances;
+      switch (event.repeat) {
+        case 'HOURLY':
+          maxInstances = 744; // ~1 month of hourly events (24 * 31)
+          break;
+        case 'DAILY':
+          maxInstances = 1095; // ~3 years of daily events (365 * 3)
+          break;
+        case 'WEEKLY':
+          maxInstances = 260; // ~5 years of weekly events (52 * 5)
+          break;
+        case 'MONTHLY':
+          maxInstances = 120; // ~10 years of monthly events (12 * 10)
+          break;
+        case 'YEARLY':
+          maxInstances = 50; // 50 years of yearly events
+          break;
+        default:
+          maxInstances = 1000; // Fallback for any other repeat types
+      }
+      
+      while (currentEventStart <= endDate && instanceCount < maxInstances) {
+        if (currentEventStart >= startDate) {
+          const currentEventEnd = new Date(currentEventStart.getTime() + eventDuration);
+          
+          repeatedEvents.push({
+            ...event,
+            event_id: `${event.event_id}_${instanceCount}`,
+            start_date: currentEventStart.toISOString(),
+            end_date: currentEventEnd.toISOString(),
+            isRepeatedInstance: instanceCount > 0,
+            originalEventId: event.event_id
+          });
+        }
+        
+        // Calculate next occurrence
+        if (event.repeat === 'MONTHLY') {
+          // Handle monthly repetition more accurately
+          currentEventStart = new Date(currentEventStart);
+          currentEventStart.setMonth(currentEventStart.getMonth() + 1);
+        } else if (event.repeat === 'YEARLY') {
+          // Handle yearly repetition more accurately
+          currentEventStart = new Date(currentEventStart);
+          currentEventStart.setFullYear(currentEventStart.getFullYear() + 1);
+        } else {
+          currentEventStart = new Date(currentEventStart.getTime() + intervalMs);
+        }
+        
+        instanceCount++;
+      }
+    });
+    
+    return repeatedEvents;
+  };
+
   const getEventsForDate = (date) => {
-    return events.filter(event => {
+    // Create a date range for the current view to generate repeated events
+    const startOfView = new Date(date);
+    const endOfView = new Date(date);
+    
+    // Expand range based on current view
+    switch (view) {
+      case 'day':
+        startOfView.setDate(date.getDate() - 1);
+        endOfView.setDate(date.getDate() + 1);
+        break;
+      case 'week':
+        startOfView.setDate(date.getDate() - 7);
+        endOfView.setDate(date.getDate() + 14);
+        break;
+      case 'month':
+        startOfView.setMonth(date.getMonth() - 1);
+        endOfView.setMonth(date.getMonth() + 2);
+        break;
+      default:
+        startOfView.setMonth(date.getMonth() - 1);
+        endOfView.setMonth(date.getMonth() + 2);
+        break;
+    }
+    
+    const expandedEvents = generateRepeatedEvents(events, startOfView, endOfView);
+    
+    return expandedEvents.filter(event => {
       const eventStart = new Date(event.start_date);
       const eventEnd = new Date(event.end_date);
       
@@ -140,7 +305,25 @@ const Calendar = () => {
   };
 
   const renderDayView = () => {
-    const dayEvents = getEventsForDate(currentDate);
+    // Generate expanded events for the day view including repeated instances
+    const startOfDay = new Date(currentDate);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(currentDate);
+    endOfDay.setHours(23, 59, 59, 999);
+    
+    const expandedEvents = generateRepeatedEvents(events, startOfDay, endOfDay);
+    const dayEvents = expandedEvents.filter(event => {
+      const eventStart = new Date(event.start_date);
+      const eventEnd = new Date(event.end_date);
+      
+      if (event.is_all_day) {
+        return eventStart.toDateString() === currentDate.toDateString() ||
+               (eventStart <= currentDate && eventEnd >= currentDate);
+      }
+      
+      return eventStart.toDateString() === currentDate.toDateString();
+    });
+    
     const hours = Array.from({ length: 24 }, (_, i) => i);
 
     // Process events to calculate their position and height
@@ -223,14 +406,18 @@ const Calendar = () => {
                 {processedEvents.filter(e => e.isAllDay).map(event => (
                   <div 
                     key={event.event_id} 
-                    className="event-item all-day-event"
+                    className={`event-item all-day-event ${event.isRepeatedInstance ? 'repeated-event' : ''}`}
                     style={{ backgroundColor: event.color || '#6b73ff' }}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleEventClick(event);
                     }}
+                    title={event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}
                   >
-                    <div className="event-title">{event.title}</div>
+                    <div className="event-title">
+                      {event.title}
+                      {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -266,7 +453,7 @@ const Calendar = () => {
                       return (
                         <div 
                           key={event.event_id} 
-                          className="event-item timed-event"
+                          className={`event-item timed-event ${event.isRepeatedInstance ? 'repeated-event' : ''}`}
                           style={{ 
                             backgroundColor: event.color || '#6b73ff',
                             top: `${topOffset}%`,
@@ -281,8 +468,12 @@ const Calendar = () => {
                             e.stopPropagation();
                             handleEventClick(event);
                           }}
+                          title={event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}
                         >
-                          <div className="event-title">{event.title}</div>
+                          <div className="event-title">
+                            {event.title}
+                            {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
+                          </div>
                           <div className="event-time">
                             {`${new Date(event.start_date).toLocaleTimeString('en-US', { 
                                hour: 'numeric', 
@@ -321,7 +512,24 @@ const Calendar = () => {
 
     // Process events for each day with improved overlap detection
     const processEventsForDay = (day) => {
-      const dayEvents = getEventsForDate(day);
+      // Generate expanded events for this specific day
+      const startOfDay = new Date(day);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(day);
+      endOfDay.setHours(23, 59, 59, 999);
+      
+      const expandedEvents = generateRepeatedEvents(events, startOfDay, endOfDay);
+      const dayEvents = expandedEvents.filter(event => {
+        const eventStart = new Date(event.start_date);
+        const eventEnd = new Date(event.end_date);
+        
+        if (event.is_all_day) {
+          return eventStart.toDateString() === day.toDateString() ||
+                 (eventStart <= day && eventEnd >= day);
+        }
+        
+        return eventStart.toDateString() === day.toDateString();
+      });
       
       const processedEvents = dayEvents.map(event => {
         if (event.is_all_day) {
@@ -393,14 +601,18 @@ const Calendar = () => {
                   {allDayEvents.map(event => (
                     <div 
                       key={event.event_id} 
-                      className="week-all-day-event"
+                      className={`week-all-day-event ${event.isRepeatedInstance ? 'repeated-event' : ''}`}
                       style={{ backgroundColor: event.color || '#6b73ff' }}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleEventClick(event);
                       }}
+                      title={event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}
                     >
-                      <div className="event-title">{event.title}</div>
+                      <div className="event-title">
+                        {event.title}
+                        {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -459,7 +671,7 @@ const Calendar = () => {
                         return (
                           <div 
                             key={event.event_id} 
-                            className="week-event-item"
+                            className={`week-event-item ${event.isRepeatedInstance ? 'repeated-event' : ''}`}
                             style={{ 
                               backgroundColor: event.color || '#6b73ff',
                               top: `${topOffset}%`,
@@ -474,8 +686,12 @@ const Calendar = () => {
                               e.stopPropagation();
                               handleEventClick(event);
                             }}
+                            title={event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}
                           >
-                            <div className="event-title">{event.title}</div>
+                            <div className="event-title">
+                              {event.title}
+                              {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
+                            </div>
                             <div className="event-time">
                               {`${new Date(event.start_date).toLocaleTimeString('en-US', { 
                                  hour: 'numeric', 
@@ -509,6 +725,13 @@ const Calendar = () => {
     const startDate = new Date(firstDay);
     startDate.setDate(firstDay.getDate() - firstDay.getDay());
     
+    // Generate expanded events for the entire month view
+    const monthStartDate = new Date(startDate);
+    const monthEndDate = new Date(lastDay);
+    monthEndDate.setDate(monthEndDate.getDate() + (6 - lastDay.getDay()));
+    
+    const expandedEventsForMonth = generateRepeatedEvents(events, monthStartDate, monthEndDate);
+    
     const weeks = [];
     const currentWeekDate = new Date(startDate);
     
@@ -525,6 +748,22 @@ const Calendar = () => {
       }
     }
 
+    const getEventsForDateInMonth = (date) => {
+      const filteredEvents = expandedEventsForMonth.filter(event => {
+        const eventStart = new Date(event.start_date);
+        const eventEnd = new Date(event.end_date);
+        
+        if (event.is_all_day) {
+          return eventStart.toDateString() === date.toDateString() ||
+                 (eventStart <= date && eventEnd >= date);
+        }
+        
+        return eventStart.toDateString() === date.toDateString();
+      });
+      
+      return filteredEvents;
+    };
+
     return (
       <div className="month-view" data-testid="month-view">
         <div className="month-header">
@@ -539,8 +778,8 @@ const Calendar = () => {
               {week.map(date => {
                 const isCurrentMonth = date.getMonth() === month;
                 const isToday = date.toDateString() === new Date().toDateString();
-                const dayEvents = getEventsForDate(date);
-                
+                const dayEvents = getEventsForDateInMonth(date);
+
                 return (
                   <div 
                     key={date.toISOString()}
@@ -549,17 +788,19 @@ const Calendar = () => {
                   >
                     <div className="day-number">{date.getDate()}</div>
                     <div className="day-events">
-                      {dayEvents.slice(0, 3).map(event => (
+                      {dayEvents.slice(0, 3).map((event, index) => (
                         <div 
-                          key={event.event_id}
-                          className="month-event-item"
+                          key={`${event.event_id}-${event.start_date}-${index}`}
+                          className={`month-event-item ${event.isRepeatedInstance ? 'repeated-event' : ''}`}
                           style={{ backgroundColor: event.color || '#6b73ff' }}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleEventClick(event);
                           }}
+                          title={event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}
                         >
                           {event.title}
+                          {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
                         </div>
                       ))}
                       {dayEvents.length > 3 && (

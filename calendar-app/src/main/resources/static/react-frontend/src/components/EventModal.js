@@ -188,15 +188,15 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
     
     // Create event data object with all required fields for the backend
     const eventData = {
-      title: formData.title,
-      description: formData.description,
+      title: formData.title || '',
+      description: formData.description || '',
       start_date: formData.is_all_day ? formData.start_date + 'T00:00:00' : formatDateTimeForBackend(formData.start_date),
       end_date: formData.is_all_day ? formData.end_date + 'T23:59:59' : formatDateTimeForBackend(formData.end_date),
       is_all_day: formData.is_all_day,
-      color: formData.color,
-      tag: formData.tag,
-      location: formData.location,
-      repeat: formData.repeat
+      color: formData.color || '#6b73ff',
+      tag: formData.tag || '',
+      location: formData.location || '',
+      repeat: formData.repeat || 'NONE'
     };
     
     onSave(eventData);
