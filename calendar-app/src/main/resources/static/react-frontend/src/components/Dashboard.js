@@ -74,9 +74,17 @@ const Dashboard = () => {
     <div className="dashboard">
       <div className="dashboard-header">
         <h1 className="welcome-text">Welcome, {user.name}!</h1>
-        <button onClick={handleLogout} className="btn btn-secondary">
-          Logout
-        </button>
+        <div className="header-buttons">
+          <button 
+            onClick={() => navigate('/calendar')} 
+            className="btn btn-primary"
+          >
+            Calendar
+          </button>
+          <button onClick={handleLogout} className="btn btn-secondary">
+            Logout
+          </button>
+        </div>
       </div>
 
       <div className="user-info">

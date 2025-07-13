@@ -22,7 +22,7 @@ const LoginRegister = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate('/dashboard');
+      navigate('/calendar');
     }
   }, [isAuthenticated, navigate]);
 
@@ -105,7 +105,7 @@ const LoginRegister = () => {
         
         login(response.user, response.token);
         setMessage('Login successful!');
-        navigate('/dashboard');
+        navigate('/calendar');
       } else {
         const response = await authService.register({
           name: formData.name.trim(),
@@ -116,7 +116,7 @@ const LoginRegister = () => {
         
         login(response.user, response.token);
         setMessage('Registration successful!');
-        navigate('/dashboard');
+        navigate('/calendar');
       }
     } catch (error) {
       setMessage(error.message);

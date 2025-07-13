@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import AuthProvider from './context/AuthContext';
 import LoginRegister from './components/LoginRegister';
 import Dashboard from './components/Dashboard';
+import Calendar from './components/Calendar';
 import './App.css';
 
 function App() {
@@ -13,6 +14,7 @@ function App() {
           <Routes>
             <Route path="/login" element={<LoginRegister />} />
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/calendar" element={<Calendar />} />
             <Route path="/" element={<Navigate to="/login" replace />} />
           </Routes>
         </div>

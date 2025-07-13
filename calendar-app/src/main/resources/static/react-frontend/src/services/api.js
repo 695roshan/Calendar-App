@@ -162,6 +162,98 @@ export const authService = {
   }
 };
 
+export const eventService = {
+  // Get all events
+  getAllEvents: async () => {
+    try {
+      const response = await api.get('/events');
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to fetch events');
+    }
+  },
+
+  // Get event by ID
+  getEventById: async (eventId) => {
+    try {
+      const response = await api.get(`/events/${eventId}`);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to fetch event');
+    }
+  },
+
+  // Create new event
+  createEvent: async (eventData) => {
+    try {
+      const response = await api.post('/events', eventData);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to create event');
+    }
+  },
+
+  // Update event
+  updateEvent: async (eventId, eventData) => {
+    try {
+      const response = await api.put(`/events/${eventId}`, eventData);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to update event');
+    }
+  },
+
+  // Delete event
+  deleteEvent: async (eventId) => {
+    try {
+      await api.delete(`/events/${eventId}`);
+      return { success: true };
+    } catch (error) {
+      throw new Error('Failed to delete event');
+    }
+  },
+
+  // Get last event ID
+  getLastEventId: async () => {
+    try {
+      const response = await api.get('/events/getlasteventid');
+      return response.data;
+    } catch (error) {
+      return 0; // Default to 0 if no events exist
+    }
+  },
+
+  // Get events by tag
+  getEventsByTag: async (tag) => {
+    try {
+      const response = await api.get(`/events/getbytag/${tag}`);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to fetch events by tag');
+    }
+  },
+
+  // Get events by title
+  getEventsByTitle: async (title) => {
+    try {
+      const response = await api.get(`/events/getbytitle/${encodeURIComponent(title)}`);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to fetch events by title');
+    }
+  },
+
+  // Get events by recurrence
+  getEventsByRecurrence: async (recurrence) => {
+    try {
+      const response = await api.get(`/events/getbyrecurrence/${recurrence}`);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to fetch events by recurrence');
+    }
+  }
+};
+
 export const timezoneService = {
   // Get list of common timezones
   getTimezones: () => {
