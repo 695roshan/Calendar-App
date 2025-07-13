@@ -23,9 +23,7 @@ const Calendar = () => {
       // Since there's no endpoint for events by owner, we'll get all events
       // and filter them on the frontend
       const allEvents = await eventService.getAllEvents();
-      console.log('fetchEvents - allEvents from API:', allEvents);
       const userEvents = allEvents.filter(event => event.owner_id === user.id);
-      console.log('fetchEvents - userEvents after filtering:', userEvents);
       setEvents(userEvents);
     } catch (error) {
       console.error('Error fetching events:', error);
@@ -50,10 +48,6 @@ const Calendar = () => {
       ? events.find(e => e.event_id === event.originalEventId)
       : event;
     
-    console.log('handleEventClick - event clicked:', event);
-    console.log('handleEventClick - originalEvent found:', originalEvent);
-    console.log('handleEventClick - setting selectedEvent to:', originalEvent || event);
-    
     setSelectedEvent(originalEvent || event);
     setSelectedDate(null);
     setShowEventModal(true);
@@ -61,14 +55,9 @@ const Calendar = () => {
 
   const handleEventSave = async (eventData) => {
     try {
-      console.log('handleEventSave - selectedEvent:', selectedEvent);
-      console.log('handleEventSave - eventData from modal:', eventData);
-      
       if (selectedEvent) {
         // Get the actual event ID (not the repeated instance ID)
         const actualEventId = selectedEvent.originalEventId || selectedEvent.event_id;
-        
-        console.log('handleEventSave - using event ID:', actualEventId);
         
         // Update existing event - ensure all fields are properly formatted
         const updateData = {
@@ -107,10 +96,6 @@ const Calendar = () => {
     try {
       // For repeated instances, we need to get the original event ID
       const actualEventId = selectedEvent?.originalEventId || selectedEvent?.event_id || eventId;
-      
-      console.log('handleEventDelete - eventId passed:', eventId);
-      console.log('handleEventDelete - selectedEvent:', selectedEvent);
-      console.log('handleEventDelete - using actual event ID:', actualEventId);
       
       await eventService.deleteEvent(actualEventId);
       fetchEvents();
@@ -223,46 +208,6 @@ const Calendar = () => {
     });
     
     return repeatedEvents;
-  };
-
-  const getEventsForDate = (date) => {
-    // Create a date range for the current view to generate repeated events
-    const startOfView = new Date(date);
-    const endOfView = new Date(date);
-    
-    // Expand range based on current view
-    switch (view) {
-      case 'day':
-        startOfView.setDate(date.getDate() - 1);
-        endOfView.setDate(date.getDate() + 1);
-        break;
-      case 'week':
-        startOfView.setDate(date.getDate() - 7);
-        endOfView.setDate(date.getDate() + 14);
-        break;
-      case 'month':
-        startOfView.setMonth(date.getMonth() - 1);
-        endOfView.setMonth(date.getMonth() + 2);
-        break;
-      default:
-        startOfView.setMonth(date.getMonth() - 1);
-        endOfView.setMonth(date.getMonth() + 2);
-        break;
-    }
-    
-    const expandedEvents = generateRepeatedEvents(events, startOfView, endOfView);
-    
-    return expandedEvents.filter(event => {
-      const eventStart = new Date(event.start_date);
-      const eventEnd = new Date(event.end_date);
-      
-      if (event.is_all_day) {
-        return eventStart.toDateString() === date.toDateString() ||
-               (eventStart <= date && eventEnd >= date);
-      }
-      
-      return eventStart.toDateString() === date.toDateString();
-    });
   };
 
   const navigateDate = (direction) => {

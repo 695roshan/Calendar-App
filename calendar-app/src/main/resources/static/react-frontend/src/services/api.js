@@ -196,12 +196,7 @@ export const eventService = {
   // Update event
   updateEvent: async (eventId, eventData) => {
     try {
-      console.log('Updating event with ID:', eventId);
-      console.log('Event data being sent:', JSON.stringify(eventData, null, 2));
-      console.log('Making PUT request to:', `/events/${eventId}`);
-      
       const response = await api.put(`/events/${eventId}`, eventData);
-      console.log('Update successful:', response);
       return response.data;
     } catch (error) {
       console.error('Full error object:', error);
