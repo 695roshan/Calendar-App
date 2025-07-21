@@ -14,6 +14,104 @@ const Calendar = () => {
   const [showEventModal, setShowEventModal] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
+  const [notificationPermission, setNotificationPermission] = useState('default');
+  const [notifiedEvents, setNotifiedEvents] = useState(new Set());
+
+  // Request notification permission when component mounts
+  useEffect(() => {
+    const requestNotificationPermission = async () => {
+      if ('Notification' in window) {
+        const permission = await Notification.requestPermission();
+        setNotificationPermission(permission);
+      }
+    };
+    
+    requestNotificationPermission();
+  }, []);
+
+  // Check for upcoming events and send notifications
+  useEffect(() => {
+    if (notificationPermission !== 'granted' || events.length === 0) return;
+
+    const checkUpcomingEvents = () => {
+      const now = new Date();
+      const in15Minutes = new Date(now.getTime() + 15 * 60 * 1000); // 15 minutes from now
+      const in24Hours = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24 hours from now
+
+      // Generate expanded events for the next 24 hours to include recurring events
+      const expandedEvents = generateRepeatedEvents(events, now, in24Hours);
+
+      expandedEvents.forEach(event => {
+        const eventStart = new Date(event.start_date);
+        const eventKey = `${event.event_id}_${event.start_date}`;
+        
+        // Skip if we already notified for this event instance
+        if (notifiedEvents.has(eventKey)) return;
+
+        // Check if event is starting in the next 15 minutes
+        if (eventStart >= now && eventStart <= in15Minutes) {
+          const timeUntilEvent = Math.ceil((eventStart - now) / (1000 * 60)); // minutes
+          
+          const notification = new Notification(`Upcoming Event: ${event.title}`, {
+            body: `Starting in ${timeUntilEvent} minute${timeUntilEvent !== 1 ? 's' : ''}${event.location ? ` at ${event.location}` : ''}`,
+            icon: '/favicon.ico',
+            tag: eventKey, // Prevents duplicate notifications
+            requireInteraction: false,
+            silent: false
+          });
+
+          // Mark this event as notified
+          setNotifiedEvents(prev => new Set(prev).add(eventKey));
+
+          // Auto-close notification after 10 seconds
+          setTimeout(() => {
+            notification.close();
+          }, 10000);
+
+          // Optional: Handle notification click to focus on the event
+          notification.onclick = () => {
+            window.focus();
+            notification.close();
+            // You could also open the event modal here if desired
+            // handleEventClick(event);
+          };
+        }
+      });
+    };
+
+    // Check immediately and then every minute
+    checkUpcomingEvents();
+    const intervalId = setInterval(checkUpcomingEvents, 60000); // Check every minute
+
+    return () => clearInterval(intervalId);
+  }, [events, notificationPermission, notifiedEvents]);
+
+  // Clean up old notified events to prevent memory buildup
+  useEffect(() => {
+    const cleanupNotifiedEvents = () => {
+      const now = new Date();
+      const cutoffTime = new Date(now.getTime() - 2 * 60 * 60 * 1000); // 2 hours ago
+      
+      setNotifiedEvents(prev => {
+        const updated = new Set();
+        prev.forEach(eventKey => {
+          // Extract timestamp from eventKey and keep if recent
+          const parts = eventKey.split('_');
+          if (parts.length >= 2) {
+            const eventTime = new Date(parts.slice(1).join('_'));
+            if (eventTime > cutoffTime) {
+              updated.add(eventKey);
+            }
+          }
+        });
+        return updated;
+      });
+    };
+
+    // Clean up every hour
+    const cleanupInterval = setInterval(cleanupNotifiedEvents, 60 * 60 * 1000);
+    return () => clearInterval(cleanupInterval);
+  }, []);
 
   const fetchEvents = useCallback(async () => {
     if (!user) return;
@@ -790,7 +888,19 @@ const Calendar = () => {
     <div className="calendar-container" data-testid="calendar-container">
       <div className="calendar-top-header">
         <h1>Calendar</h1>
-        <UserProfileDropdown />
+        <div className="header-controls">
+          {notificationPermission === 'denied' && (
+            <div className="notification-warning" title="Enable notifications in your browser settings to receive event reminders">
+              🔕 Notifications disabled
+            </div>
+          )}
+          {notificationPermission === 'granted' && (
+            <div className="notification-status" title="You'll receive notifications for upcoming events">
+              🔔 Notifications enabled
+            </div>
+          )}
+          <UserProfileDropdown />
+        </div>
       </div>
       
       <div className="calendar-header">

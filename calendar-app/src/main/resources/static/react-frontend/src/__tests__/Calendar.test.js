@@ -42,8 +42,8 @@ const mockEvents = [
   {
     event_id: 1,
     title: 'Test Event 1',
-    start_date: '2025-07-13T10:00:00',
-    end_date: '2025-07-13T11:00:00',
+    start_date: '2025-07-21T10:00:00', // Today's date
+    end_date: '2025-07-21T11:00:00',
     owner_id: 1,
     is_all_day: false,
     color: '#6b73ff'
@@ -51,8 +51,8 @@ const mockEvents = [
   {
     event_id: 2,
     title: 'All Day Event',
-    start_date: '2025-07-13T00:00:00',
-    end_date: '2025-07-13T23:59:59',
+    start_date: '2025-07-21T00:00:00', // Today's date
+    end_date: '2025-07-21T23:59:59',
     owner_id: 1,
     is_all_day: true,
     color: '#ff6b6b'
@@ -60,8 +60,8 @@ const mockEvents = [
   {
     event_id: 3,
     title: 'Other User Event',
-    start_date: '2025-07-13T14:00:00',
-    end_date: '2025-07-13T15:00:00',
+    start_date: '2025-07-21T14:00:00', // Today's date
+    end_date: '2025-07-21T15:00:00',
     owner_id: 2,
     is_all_day: false,
     color: '#4ecdc4'
@@ -79,6 +79,11 @@ const renderCalendarWithAuth = (user = mockUser) => {
 describe('Calendar Component', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    
+    // Mock the current date to July 21, 2025 for consistent testing
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date('2025-07-21T12:00:00.000Z'));
+    
     mockApi.eventService = {
       getAllEvents: jest.fn().mockResolvedValue(mockEvents),
       createEvent: jest.fn().mockResolvedValue({ event_id: 4 }),
@@ -86,6 +91,10 @@ describe('Calendar Component', () => {
       deleteEvent: jest.fn().mockResolvedValue({}),
       getLastEventId: jest.fn().mockResolvedValue(3)
     };
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   describe('Component Rendering', () => {
@@ -596,8 +605,8 @@ describe('Calendar Component', () => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
       
-      const today = new Date().getDate().toString();
-      const todayElement = screen.getByText(today);
+      // Since we're mocking the date to July 21, 2025, today should be 21
+      const todayElement = screen.getByText('21');
       expect(todayElement.closest('.month-day')).toHaveClass('today');
     });
 
@@ -608,8 +617,8 @@ describe('Calendar Component', () => {
         manyEvents.push({
           event_id: i,
           title: `Event ${i}`,
-          start_date: '2025-07-13T12:00:00',
-          end_date: '2025-07-13T13:00:00',
+          start_date: '2025-07-21T12:00:00', // Today's date
+          end_date: '2025-07-21T13:00:00',
           owner_id: 1,
           is_all_day: false,
           color: '#6b73ff'
@@ -1103,6 +1112,412 @@ describe('Calendar Component', () => {
           // Should handle month boundaries without crashing
           expect(screen.getByTestId('calendar-container')).toBeInTheDocument();
         });
+      });
+    });
+  });
+
+  describe('Notification Functionality', () => {
+    let mockNotification;
+    let mockRequestPermission;
+    let originalNotification;
+    
+    beforeEach(() => {
+      // Reset timers to real timers for notification tests
+      jest.useRealTimers();
+      jest.useFakeTimers();
+      jest.setSystemTime(new Date('2025-07-21T12:00:00.000Z'));
+      
+      // Mock the Notification API
+      mockNotification = jest.fn();
+      mockNotification.permission = 'granted';
+      mockNotification.requestPermission = jest.fn().mockResolvedValue('granted');
+      mockRequestPermission = mockNotification.requestPermission;
+      
+      // Mock notification instance methods
+      const mockNotificationInstance = {
+        close: jest.fn(),
+        onclick: null
+      };
+      mockNotification.mockReturnValue(mockNotificationInstance);
+      
+      // Store original and set mock
+      originalNotification = global.Notification;
+      global.Notification = mockNotification;
+    });
+
+    afterEach(() => {
+      // Restore original Notification
+      global.Notification = originalNotification;
+      jest.useRealTimers();
+      jest.clearAllTimers();
+    });
+
+    test('requests notification permission on mount', async () => {
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(mockRequestPermission).toHaveBeenCalled();
+      });
+    });
+
+    test('shows notification status when permission granted', async () => {
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.getByText('🔔 Notifications enabled')).toBeInTheDocument();
+      });
+    });
+
+    test('shows notification warning when permission denied', async () => {
+      mockNotification.requestPermission.mockResolvedValue('denied');
+      
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.getByText('🔕 Notifications disabled')).toBeInTheDocument();
+      });
+    });
+
+    test('does not show notification status when permission default', async () => {
+      mockNotification.requestPermission.mockResolvedValue('default');
+      
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.queryByText('🔔 Notifications enabled')).not.toBeInTheDocument();
+        expect(screen.queryByText('🔕 Notifications disabled')).not.toBeInTheDocument();
+      });
+    });
+
+    test('creates notification for upcoming event', async () => {
+      // Create an event that starts in 10 minutes from our fixed time (July 21, 2025 12:00 PM)
+      const futureTime = new Date('2025-07-21T12:10:00.000Z'); // 10 minutes from fixed time
+      
+      const upcomingEvent = {
+        event_id: 4,
+        title: 'Upcoming Meeting',
+        start_date: futureTime.toISOString(),
+        end_date: new Date(futureTime.getTime() + 60 * 60 * 1000).toISOString(),
+        owner_id: 1,
+        is_all_day: false,
+        location: 'Conference Room A'
+      };
+
+      mockApi.eventService.getAllEvents.mockResolvedValue([...mockEvents, upcomingEvent]);
+      
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
+      });
+
+      // Fast-forward time to trigger notification check
+      act(() => {
+        jest.advanceTimersByTime(60000); // 1 minute
+      });
+
+      await waitFor(() => {
+        expect(mockNotification).toHaveBeenCalledWith(
+          'Upcoming Event: Upcoming Meeting',
+          expect.objectContaining({
+            body: expect.stringContaining('Starting in'),
+            icon: '/favicon.ico',
+            tag: expect.stringContaining('4_'),
+            requireInteraction: false,
+            silent: false
+          })
+        );
+      });
+    });
+
+    test('includes location in notification body when available', async () => {
+      const futureTime = new Date('2025-07-21T12:10:00.000Z'); // 10 minutes from fixed time
+      
+      const upcomingEvent = {
+        event_id: 5,
+        title: 'Meeting with Location',
+        start_date: futureTime.toISOString(),
+        end_date: new Date(futureTime.getTime() + 60 * 60 * 1000).toISOString(),
+        owner_id: 1,
+        is_all_day: false,
+        location: 'Conference Room B'
+      };
+
+      mockApi.eventService.getAllEvents.mockResolvedValue([...mockEvents, upcomingEvent]);
+      
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
+      });
+
+      act(() => {
+        jest.advanceTimersByTime(60000);
+      });
+
+      await waitFor(() => {
+        expect(mockNotification).toHaveBeenCalledWith(
+          'Upcoming Event: Meeting with Location',
+          expect.objectContaining({
+            body: expect.stringContaining('at Conference Room B')
+          })
+        );
+      });
+    });
+
+    test('does not create notification if permission not granted', async () => {
+      mockNotification.requestPermission.mockResolvedValue('denied');
+      
+      const futureTime = new Date('2025-07-21T12:10:00.000Z'); // 10 minutes from fixed time
+      
+      const upcomingEvent = {
+        event_id: 6,
+        title: 'Should Not Notify',
+        start_date: futureTime.toISOString(),
+        end_date: new Date(futureTime.getTime() + 60 * 60 * 1000).toISOString(),
+        owner_id: 1,
+        is_all_day: false
+      };
+
+      mockApi.eventService.getAllEvents.mockResolvedValue([...mockEvents, upcomingEvent]);
+      
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
+      });
+
+      act(() => {
+        jest.advanceTimersByTime(60000);
+      });
+
+      // Should not create notification
+      expect(mockNotification).not.toHaveBeenCalled();
+    });
+
+    test('prevents duplicate notifications for same event', async () => {
+      const futureTime = new Date('2025-07-21T12:10:00.000Z'); // 10 minutes from fixed time
+      
+      const upcomingEvent = {
+        event_id: 7,
+        title: 'No Duplicate Notifications',
+        start_date: futureTime.toISOString(),
+        end_date: new Date(futureTime.getTime() + 60 * 60 * 1000).toISOString(),
+        owner_id: 1,
+        is_all_day: false
+      };
+
+      mockApi.eventService.getAllEvents.mockResolvedValue([...mockEvents, upcomingEvent]);
+      
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
+      });
+
+      // First notification check
+      act(() => {
+        jest.advanceTimersByTime(60000);
+      });
+
+      await waitFor(() => {
+        expect(mockNotification).toHaveBeenCalledTimes(1);
+      });
+
+      // Second notification check - should not create duplicate
+      act(() => {
+        jest.advanceTimersByTime(60000);
+      });
+
+      // Should still be only 1 call
+      expect(mockNotification).toHaveBeenCalledTimes(1);
+    });
+
+    test('handles recurring events in notifications', async () => {
+      const futureTime = new Date('2025-07-21T12:10:00.000Z'); // 10 minutes from fixed time
+      
+      const recurringEvent = {
+        event_id: 8,
+        title: 'Daily Standup',
+        start_date: futureTime.toISOString(),
+        end_date: new Date(futureTime.getTime() + 30 * 60 * 1000).toISOString(),
+        owner_id: 1,
+        is_all_day: false,
+        repeat: 'DAILY'
+      };
+
+      mockApi.eventService.getAllEvents.mockResolvedValue([...mockEvents, recurringEvent]);
+      
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
+      });
+
+      act(() => {
+        jest.advanceTimersByTime(60000);
+      });
+
+      await waitFor(() => {
+        expect(mockNotification).toHaveBeenCalledWith(
+          'Upcoming Event: Daily Standup',
+          expect.objectContaining({
+            body: expect.stringContaining('Starting in')
+          })
+        );
+      });
+    });
+
+    test('auto-closes notification after 10 seconds', async () => {
+      const futureTime = new Date('2025-07-21T12:10:00.000Z'); // 10 minutes from fixed time
+      
+      const upcomingEvent = {
+        event_id: 9,
+        title: 'Auto Close Test',
+        start_date: futureTime.toISOString(),
+        end_date: new Date(futureTime.getTime() + 60 * 60 * 1000).toISOString(),
+        owner_id: 1,
+        is_all_day: false
+      };
+
+      const mockClose = jest.fn();
+      const mockNotificationInstance = { close: mockClose, onclick: null };
+      mockNotification.mockReturnValue(mockNotificationInstance);
+
+      mockApi.eventService.getAllEvents.mockResolvedValue([...mockEvents, upcomingEvent]);
+      
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
+      });
+
+      act(() => {
+        jest.advanceTimersByTime(60000);
+      });
+
+      await waitFor(() => {
+        expect(mockNotification).toHaveBeenCalled();
+      });
+
+      // Fast-forward 10 seconds to trigger auto-close
+      act(() => {
+        jest.advanceTimersByTime(10000);
+      });
+
+      expect(mockClose).toHaveBeenCalled();
+    });
+
+    test('sets up notification click handler', async () => {
+      const mockFocus = jest.fn();
+      Object.defineProperty(window, 'focus', { value: mockFocus, writable: true });
+      
+      const futureTime = new Date('2025-07-21T12:10:00.000Z'); // 10 minutes from fixed time
+      
+      const upcomingEvent = {
+        event_id: 10,
+        title: 'Click Handler Test',
+        start_date: futureTime.toISOString(),
+        end_date: new Date(futureTime.getTime() + 60 * 60 * 1000).toISOString(),
+        owner_id: 1,
+        is_all_day: false
+      };
+
+      const mockClose = jest.fn();
+      const mockNotificationInstance = { close: mockClose, onclick: null };
+      mockNotification.mockReturnValue(mockNotificationInstance);
+
+      mockApi.eventService.getAllEvents.mockResolvedValue([...mockEvents, upcomingEvent]);
+      
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
+      });
+
+      act(() => {
+        jest.advanceTimersByTime(60000);
+      });
+
+      await waitFor(() => {
+        expect(mockNotification).toHaveBeenCalled();
+      });
+
+      // Simulate clicking the notification
+      if (mockNotificationInstance.onclick) {
+        mockNotificationInstance.onclick();
+      }
+
+      expect(mockFocus).toHaveBeenCalled();
+      expect(mockClose).toHaveBeenCalled();
+    });
+
+    test('cleans up old notified events', async () => {
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
+      });
+
+      // Fast-forward 1 hour to trigger cleanup
+      act(() => {
+        jest.advanceTimersByTime(60 * 60 * 1000);
+      });
+
+      // Should not throw any errors during cleanup
+      expect(screen.getByTestId('calendar-container')).toBeInTheDocument();
+    });
+
+    test('handles notification API not available', async () => {
+      // Temporarily remove Notification from global
+      const tempNotification = global.Notification;
+      delete global.Notification;
+      
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
+      });
+
+      // Should not crash and should not show notification status
+      expect(screen.queryByText('🔔 Notifications enabled')).not.toBeInTheDocument();
+      expect(screen.queryByText('🔕 Notifications disabled')).not.toBeInTheDocument();
+      
+      // Restore Notification
+      global.Notification = tempNotification;
+    });
+
+    test('calculates correct time until event', async () => {
+      const futureTime = new Date('2025-07-21T12:05:00.000Z'); // 5 minutes from fixed time
+      
+      const upcomingEvent = {
+        event_id: 11,
+        title: 'Time Calculation Test',
+        start_date: futureTime.toISOString(),
+        end_date: new Date(futureTime.getTime() + 60 * 60 * 1000).toISOString(),
+        owner_id: 1,
+        is_all_day: false
+      };
+
+      mockApi.eventService.getAllEvents.mockResolvedValue([...mockEvents, upcomingEvent]);
+      
+      renderCalendarWithAuth();
+      
+      await waitFor(() => {
+        expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
+      });
+
+      act(() => {
+        jest.advanceTimersByTime(60000);
+      });
+
+      await waitFor(() => {
+        expect(mockNotification).toHaveBeenCalledWith(
+          'Upcoming Event: Time Calculation Test',
+          expect.objectContaining({
+            body: expect.stringMatching(/Starting in \d+ minutes?/)
+          })
+        );
       });
     });
   });
