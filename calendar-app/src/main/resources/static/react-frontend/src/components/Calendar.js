@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { eventService } from '../services/api';
+import { convertFromUTC, formatDateInTimezone } from '../utils/timezone';
 import EventModal from './EventModal';
 import UserProfileDropdown from './UserProfileDropdown';
 import './Calendar.css';
 
 const Calendar = () => {
   const { user } = useAuth();
+  const userTimezone = user?.preferred_timezone || 'UTC';
   const [events, setEvents] = useState([]);
   const [view, setView] = useState('month'); // 'day', 'week', 'month'
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -34,23 +36,37 @@ const Calendar = () => {
     if (notificationPermission !== 'granted' || events.length === 0) return;
 
     const checkUpcomingEvents = () => {
+      // Get current system time and convert to user timezone
       const now = new Date();
-      const in15Minutes = new Date(now.getTime() + 15 * 60 * 1000); // 15 minutes from now
-      const in24Hours = new Date(now.getTime() + 24 * 60 * 60 * 1000); // 24 hours from now
+      
+      // Convert system time to user timezone properly
+      let nowInUserTz;
+      if (userTimezone === 'UTC') {
+        // If user timezone is UTC, convert system time to UTC
+        nowInUserTz = new Date(now.getTime() + (now.getTimezoneOffset() * 60 * 1000));
+      } else {
+        // For other timezones, use browser's built-in conversion
+        const nowInUserTzString = now.toLocaleString('sv-SE', { timeZone: userTimezone });
+        nowInUserTz = new Date(nowInUserTzString);
+      }
+      
+      const in15MinutesInUserTz = new Date(nowInUserTz.getTime() + 15 * 60 * 1000);
 
-      // Generate expanded events for the next 24 hours to include recurring events
-      const expandedEvents = generateRepeatedEvents(events, now, in24Hours);
+      // Generate expanded events for the next 24 hours
+      const in24HoursInUserTz = new Date(nowInUserTz.getTime() + 24 * 60 * 60 * 1000);
+      const expandedEvents = generateRepeatedEvents(events, nowInUserTz, in24HoursInUserTz);
 
       expandedEvents.forEach(event => {
-        const eventStart = new Date(event.start_date);
+        // Convert event time from UTC to user timezone
+        const eventStartInUserTz = convertFromUTC(event.start_date, userTimezone);
         const eventKey = `${event.event_id}_${event.start_date}`;
         
         // Skip if we already notified for this event instance
         if (notifiedEvents.has(eventKey)) return;
 
-        // Check if event is starting in the next 15 minutes
-        if (eventStart >= now && eventStart <= in15Minutes) {
-          const timeUntilEvent = Math.ceil((eventStart - now) / (1000 * 60)); // minutes
+        // Check if event is starting in the next 15 minutes (comparing user timezone times)
+        if (eventStartInUserTz >= nowInUserTz && eventStartInUserTz <= in15MinutesInUserTz) {
+          const timeUntilEvent = Math.ceil((eventStartInUserTz - nowInUserTz) / (1000 * 60)); // minutes
           
           const notification = new Notification(`Upcoming Event: ${event.title}`, {
             body: `Starting in ${timeUntilEvent} minute${timeUntilEvent !== 1 ? 's' : ''}${event.location ? ` at ${event.location}` : ''}`,
@@ -84,7 +100,7 @@ const Calendar = () => {
     const intervalId = setInterval(checkUpcomingEvents, 60000); // Check every minute
 
     return () => clearInterval(intervalId);
-  }, [events, notificationPermission, notifiedEvents]);
+  }, [events, notificationPermission, notifiedEvents, userTimezone]);
 
   // Clean up old notified events to prevent memory buildup
   useEffect(() => {
@@ -134,8 +150,23 @@ const Calendar = () => {
     fetchEvents();
   }, [fetchEvents]);
 
+  // Refetch events when user timezone changes
+  useEffect(() => {
+    if (user?.preferred_timezone) {
+      fetchEvents();
+    }
+  }, [user?.preferred_timezone, fetchEvents]);
+
   const handleDateClick = (date) => {
-    setSelectedDate(date);
+    // Create a time string in the user's timezone instead of using local system time
+    const year = date.getFullYear();
+    const month = date.getMonth() + 1;
+    const day = date.getDate();
+    
+    // For monthly view, default to 9 AM for new events
+    const timeString = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T09:00:00`;
+    
+    setSelectedDate(timeString);
     setSelectedEvent(null);
     setShowEventModal(true);
   };
@@ -209,8 +240,9 @@ const Calendar = () => {
     const repeatedEvents = [];
     
     events.forEach(event => {
-      const eventStart = new Date(event.start_date);
-      const eventEnd = new Date(event.end_date);
+      // Convert UTC dates to user timezone for processing
+      const eventStart = convertFromUTC(event.start_date, userTimezone);
+      const eventEnd = convertFromUTC(event.end_date, userTimezone);
       
       if (event.repeat === 'NONE' || !event.repeat) {
         // For non-repeating events, add only if they fall within the date range
@@ -218,7 +250,12 @@ const Calendar = () => {
         if ((eventStart >= startDate && eventStart <= endDate) || 
             (eventEnd >= startDate && eventEnd <= endDate) ||
             (eventStart <= startDate && eventEnd >= endDate)) {
-          repeatedEvents.push(event);
+          repeatedEvents.push({
+            ...event,
+            // Keep original UTC dates but also provide converted dates for display
+            displayStartDate: eventStart,
+            displayEndDate: eventEnd
+          });
         }
         return;
       }
@@ -278,14 +315,28 @@ const Calendar = () => {
         if (currentEventStart >= startDate) {
           const currentEventEnd = new Date(currentEventStart.getTime() + eventDuration);
           
-          repeatedEvents.push({
-            ...event,
-            event_id: `${event.event_id}_${instanceCount}`,
-            start_date: currentEventStart.toISOString(),
-            end_date: currentEventEnd.toISOString(),
-            isRepeatedInstance: instanceCount > 0,
-            originalEventId: event.event_id
-          });
+          if (instanceCount === 0) {
+            // For the original event, preserve the original UTC dates
+            repeatedEvents.push({
+              ...event,
+              displayStartDate: currentEventStart,
+              displayEndDate: currentEventEnd,
+              isRepeatedInstance: false,
+              originalEventId: event.event_id
+            });
+          } else {
+            // For repeated instances, use the calculated dates
+            repeatedEvents.push({
+              ...event,
+              event_id: `${event.event_id}_${instanceCount}`,
+              start_date: currentEventStart.toISOString(),
+              end_date: currentEventEnd.toISOString(),
+              displayStartDate: currentEventStart,
+              displayEndDate: currentEventEnd,
+              isRepeatedInstance: true,
+              originalEventId: event.event_id
+            });
+          }
         }
         
         // Calculate next occurrence
@@ -356,8 +407,9 @@ const Calendar = () => {
     
     const expandedEvents = generateRepeatedEvents(events, startOfDay, endOfDay);
     const dayEvents = expandedEvents.filter(event => {
-      const eventStart = new Date(event.start_date);
-      const eventEnd = new Date(event.end_date);
+      // Use display dates (converted to user timezone) for filtering
+      const eventStart = event.displayStartDate || convertFromUTC(event.start_date, userTimezone);
+      const eventEnd = event.displayEndDate || convertFromUTC(event.end_date, userTimezone);
       
       if (event.is_all_day) {
         return eventStart.toDateString() === currentDate.toDateString() ||
@@ -380,8 +432,9 @@ const Calendar = () => {
         };
       }
 
-      const startDate = new Date(event.start_date);
-      const endDate = new Date(event.end_date);
+      // Use display dates (converted to user timezone) for positioning
+      const startDate = event.displayStartDate || convertFromUTC(event.start_date, userTimezone);
+      const endDate = event.displayEndDate || convertFromUTC(event.end_date, userTimezone);
       
       // Calculate start hour and minutes
       const startHour = startDate.getHours();
@@ -477,9 +530,18 @@ const Calendar = () => {
               
               return (
                 <div key={hour} className="hour-slot" onClick={() => {
-                  const clickDate = new Date(currentDate);
-                  clickDate.setHours(hour, 0, 0, 0);
-                  handleDateClick(clickDate);
+                  // Create a date string in the user's timezone instead of using local system time
+                  const year = currentDate.getFullYear();
+                  const month = currentDate.getMonth() + 1;
+                  const day = currentDate.getDate();
+                  
+                  // Create time string in user timezone format for the clicked hour
+                  const timeString = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00`;
+                  
+                  // Pass the time string directly instead of a Date object to avoid system timezone interference
+                  setSelectedDate(timeString);
+                  setSelectedEvent(null);
+                  setShowEventModal(true);
                 }}>
                   <div className="hour-label">
                     {hour === 0 ? '12 AM' : 
@@ -518,15 +580,19 @@ const Calendar = () => {
                             {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
                           </div>
                           <div className="event-time">
-                            {`${new Date(event.start_date).toLocaleTimeString('en-US', { 
-                               hour: 'numeric', 
-                               minute: '2-digit',
-                               hour12: true 
-                             })} - ${new Date(event.end_date).toLocaleTimeString('en-US', { 
-                               hour: 'numeric', 
-                               minute: '2-digit',
-                               hour12: true 
-                             })}`}
+                            {(() => {
+                              const startDate = event.displayStartDate || convertFromUTC(event.start_date, userTimezone);
+                              const endDate = event.displayEndDate || convertFromUTC(event.end_date, userTimezone);
+                              return `${startDate.toLocaleTimeString('en-US', { 
+                                 hour: 'numeric', 
+                                 minute: '2-digit',
+                                 hour12: true 
+                               })} - ${endDate.toLocaleTimeString('en-US', { 
+                                 hour: 'numeric', 
+                                 minute: '2-digit',
+                                 hour12: true 
+                               })}`;
+                            })()}
                           </div>
                         </div>
                       );
@@ -563,8 +629,9 @@ const Calendar = () => {
       
       const expandedEvents = generateRepeatedEvents(events, startOfDay, endOfDay);
       const dayEvents = expandedEvents.filter(event => {
-        const eventStart = new Date(event.start_date);
-        const eventEnd = new Date(event.end_date);
+        // Use display dates (converted to user timezone) for filtering
+        const eventStart = event.displayStartDate || convertFromUTC(event.start_date, userTimezone);
+        const eventEnd = event.displayEndDate || convertFromUTC(event.end_date, userTimezone);
         
         if (event.is_all_day) {
           return eventStart.toDateString() === day.toDateString() ||
@@ -584,8 +651,9 @@ const Calendar = () => {
           };
         }
 
-        const startDate = new Date(event.start_date);
-        const endDate = new Date(event.end_date);
+        // Use display dates (converted to user timezone) for positioning
+        const startDate = event.displayStartDate || convertFromUTC(event.start_date, userTimezone);
+        const endDate = event.displayEndDate || convertFromUTC(event.end_date, userTimezone);
         
         const startHour = startDate.getHours();
         const startMinutes = startDate.getMinutes();
@@ -701,9 +769,18 @@ const Calendar = () => {
                       key={`${day.toISOString()}-${hour}`}
                       className="week-hour-cell"
                       onClick={() => {
-                        const clickDate = new Date(day);
-                        clickDate.setHours(hour, 0, 0, 0);
-                        handleDateClick(clickDate);
+                        // Create a date string in the user's timezone instead of using local system time
+                        const year = day.getFullYear();
+                        const month = day.getMonth() + 1;
+                        const dayOfMonth = day.getDate();
+                        
+                        // Create time string in user timezone format for the clicked hour
+                        const timeString = `${year}-${String(month).padStart(2, '0')}-${String(dayOfMonth).padStart(2, '0')}T${String(hour).padStart(2, '0')}:00:00`;
+                        
+                        // Pass the time string directly instead of a Date object to avoid system timezone interference
+                        setSelectedDate(timeString);
+                        setSelectedEvent(null);
+                        setShowEventModal(true);
                       }}
                     >
                       {eventsStartingHere.map((event) => {
@@ -736,15 +813,19 @@ const Calendar = () => {
                               {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
                             </div>
                             <div className="event-time">
-                              {`${new Date(event.start_date).toLocaleTimeString('en-US', { 
-                                 hour: 'numeric', 
-                                 minute: '2-digit',
-                                 hour12: true 
-                               })} - ${new Date(event.end_date).toLocaleTimeString('en-US', { 
-                                 hour: 'numeric', 
-                                 minute: '2-digit',
-                                 hour12: true 
-                               })}`}
+                              {(() => {
+                                const startDate = event.displayStartDate || convertFromUTC(event.start_date, userTimezone);
+                                const endDate = event.displayEndDate || convertFromUTC(event.end_date, userTimezone);
+                                return `${startDate.toLocaleTimeString('en-US', { 
+                                   hour: 'numeric', 
+                                   minute: '2-digit',
+                                   hour12: true 
+                                 })} - ${endDate.toLocaleTimeString('en-US', { 
+                                   hour: 'numeric', 
+                                   minute: '2-digit',
+                                   hour12: true 
+                                 })}`;
+                              })()}
                             </div>
                           </div>
                         );
@@ -793,8 +874,9 @@ const Calendar = () => {
 
     const getEventsForDateInMonth = (date) => {
       const filteredEvents = expandedEventsForMonth.filter(event => {
-        const eventStart = new Date(event.start_date);
-        const eventEnd = new Date(event.end_date);
+        // Use display dates (converted to user timezone) for filtering
+        const eventStart = event.displayStartDate || convertFromUTC(event.start_date, userTimezone);
+        const eventEnd = event.displayEndDate || convertFromUTC(event.end_date, userTimezone);
         
         if (event.is_all_day) {
           return eventStart.toDateString() === date.toDateString() ||

@@ -1,7 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { 
+  convertToUTC, 
+  convertFromUTC, 
+  formatDateTimeLocalInTimezone, 
+  formatDateOnlyInTimezone,
+  convertDateTimeLocalToUTC 
+} from '../utils/timezone';
 import './EventModal.css';
 
 const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
+  const { user } = useAuth();
+  const userTimezone = user?.preferred_timezone || 'UTC';
+  
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -36,15 +47,16 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
 
   useEffect(() => {
     if (event) {
-      // Editing existing event
-      const startDate = new Date(event.start_date);
-      const endDate = new Date(event.end_date);
-      
+      // Editing existing event - convert UTC dates to user timezone for display
       setFormData({
         title: event.title || '',
         description: event.description || '',
-        start_date: event.is_all_day ? formatDateOnly(startDate) : formatDateTimeLocal(startDate),
-        end_date: event.is_all_day ? formatDateOnly(endDate) : formatDateTimeLocal(endDate),
+        start_date: event.is_all_day 
+          ? (formatDateOnlyInTimezone(event.start_date, userTimezone) || formatDateOnly(new Date(event.start_date)))
+          : (formatDateTimeLocalInTimezone(event.start_date, userTimezone) || formatDateTimeLocal(new Date(event.start_date))),
+        end_date: event.is_all_day 
+          ? (formatDateOnlyInTimezone(event.end_date, userTimezone) || formatDateOnly(new Date(event.end_date)))
+          : (formatDateTimeLocalInTimezone(event.end_date, userTimezone) || formatDateTimeLocal(new Date(event.end_date))),
         location: event.location || '',
         tag: event.tag || 'personal',
         repeat: event.repeat || 'NONE',
@@ -52,18 +64,33 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
         color: event.color || '#6b73ff'
       });
     } else if (date) {
-      // Creating new event
-      const startDate = new Date(date);
-      const endDate = new Date(date);
-      endDate.setHours(startDate.getHours() + 1);
+      // Creating new event - handle both Date objects and time strings
+      let startDate, endDate;
+      
+      if (typeof date === 'string') {
+        // Time string from time slot click - already in user timezone format
+        startDate = date;
+        // Create end date by adding 1 hour
+        const dateObj = new Date(date + (date.includes('T') ? '' : 'T00:00:00'));
+        dateObj.setHours(dateObj.getHours() + 1);
+        endDate = formatDateTimeLocal(dateObj);
+      } else {
+        // Date object - convert from system timezone to user timezone
+        const startDateObj = convertFromUTC(date, userTimezone) || date;
+        const endDateObj = new Date(startDateObj);
+        endDateObj.setHours(startDateObj.getHours() + 1);
+        
+        startDate = formatDateTimeLocalInTimezone(startDateObj.toISOString(), userTimezone) || formatDateTimeLocal(startDateObj);
+        endDate = formatDateTimeLocalInTimezone(endDateObj.toISOString(), userTimezone) || formatDateTimeLocal(endDateObj);
+      }
       
       setFormData(prev => ({
         ...prev,
-        start_date: formatDateTimeLocal(startDate),
-        end_date: formatDateTimeLocal(endDate)
+        start_date: startDate,
+        end_date: endDate
       }));
     }
-  }, [event, date]);
+  }, [event, date, userTimezone]);
 
   const formatDateTimeLocal = (date) => {
     const year = date.getFullYear();
@@ -83,9 +110,13 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
 
   const formatDateTimeForBackend = (dateTimeString) => {
     // Convert from "YYYY-MM-DDTHH:mm" to "YYYY-MM-DDTHH:mm:ss" if needed
-    if (dateTimeString && dateTimeString.includes('T') && !dateTimeString.includes(':00', dateTimeString.lastIndexOf(':'))) {
-      const parts = dateTimeString.split('T');
-      if (parts[1] && parts[1].split(':').length === 2) {
+    if (dateTimeString && dateTimeString.includes('T')) {
+      // If it already has seconds, return as is
+      if (dateTimeString.match(/\d{2}:\d{2}:\d{2}$/)) {
+        return dateTimeString;
+      }
+      // If it only has hours:minutes, add :00 for seconds
+      if (dateTimeString.match(/\d{2}:\d{2}$/)) {
         return dateTimeString + ':00';
       }
     }
@@ -148,16 +179,18 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
     
     if (!formData.title.trim()) {
       newErrors.title = 'Title is required';
-      message = 'Please fill in all required fields.';
     }
     
     if (!formData.start_date) {
       newErrors.start_date = 'Start date is required';
-      message = 'Please fill in all required fields.';
     }
     
     if (!formData.end_date) {
       newErrors.end_date = 'End date is required';
+    }
+    
+    // Check if there are missing required fields
+    if (Object.keys(newErrors).length > 0) {
       message = 'Please fill in all required fields.';
     }
     
@@ -186,12 +219,21 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
     
     setErrorMessage(''); // Clear any previous errors
     
+    // Convert dates to UTC for storage in backend
+    const startDateUTC = formData.is_all_day 
+      ? (convertToUTC(formData.start_date + 'T00:00:00', userTimezone) || formData.start_date + 'T00:00:00')
+      : (convertDateTimeLocalToUTC(formData.start_date, userTimezone) || formatDateTimeForBackend(formData.start_date));
+      
+    const endDateUTC = formData.is_all_day 
+      ? (convertToUTC(formData.end_date + 'T23:59:59', userTimezone) || formData.end_date + 'T23:59:59')
+      : (convertDateTimeLocalToUTC(formData.end_date, userTimezone) || formatDateTimeForBackend(formData.end_date));
+    
     // Create event data object with all required fields for the backend
     const eventData = {
       title: formData.title || '',
       description: formData.description || '',
-      start_date: formData.is_all_day ? formData.start_date + 'T00:00:00' : formatDateTimeForBackend(formData.start_date),
-      end_date: formData.is_all_day ? formData.end_date + 'T23:59:59' : formatDateTimeForBackend(formData.end_date),
+      start_date: startDateUTC,
+      end_date: endDateUTC,
       is_all_day: formData.is_all_day,
       color: formData.color || '#6b73ff',
       tag: formData.tag || '',
@@ -218,7 +260,8 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
     { value: 'family', label: 'Family', color: '#e74c3c' },
     { value: 'travel', label: 'Travel', color: '#f39c12' },
     { value: 'meeting', label: 'Meeting', color: '#34495e' },
-    { value: 'appointment', label: 'Appointment', color: '#e67e22' }
+    { value: 'appointment', label: 'Appointment', color: '#e67e22' },
+    { value: 'others', label: 'Others', color: '#95a5a6' }
   ];
 
   const colorOptions = [
@@ -235,12 +278,6 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
         </div>
         
         <form onSubmit={handleSubmit} className="event-form">
-          {errorMessage && (
-            <div className="error-message" style={{ color: 'red', marginBottom: '1rem', textAlign: 'center' }}>
-              {errorMessage}
-            </div>
-          )}
-          
           <div className="form-group">
             <label htmlFor="event-title" className="form-label">Event Title</label>
             <input
@@ -384,6 +421,23 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
               ))}
             </div>
           </div>
+          
+          {errorMessage && (
+            <div className="error-popup" style={{ 
+              color: '#e74c3c', 
+              backgroundColor: '#fdf2f2', 
+              border: '1px solid #e74c3c', 
+              borderRadius: '8px',
+              padding: '12px 16px', 
+              marginBottom: '1rem', 
+              textAlign: 'center',
+              fontWeight: '500',
+              boxShadow: '0 2px 8px rgba(231, 76, 60, 0.1)'
+            }}>
+              <div style={{ fontSize: '16px', marginBottom: '4px' }}>⚠️ Error</div>
+              {errorMessage}
+            </div>
+          )}
           
           <div className="modal-footer">
             <div className="footer-left">

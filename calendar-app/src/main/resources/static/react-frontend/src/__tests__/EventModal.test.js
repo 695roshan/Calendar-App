@@ -6,6 +6,82 @@ import EventModal from '../components/EventModal';
 // Mock CSS import
 jest.mock('../components/EventModal.css', () => ({}));
 
+// Mock timezone utilities
+jest.mock('../utils/timezone', () => ({
+  convertToUTC: jest.fn((date, timezone) => {
+    // Simple mock: ensure it returns proper UTC format with seconds
+    if (!date) return undefined;
+    if (typeof date === 'string') {
+      // If it already has seconds, return as is
+      if (date.match(/\d{2}:\d{2}:\d{2}$/)) {
+        return date;
+      }
+      // If it only has hours:minutes, add :00 for seconds
+      if (date.match(/\d{2}:\d{2}$/) && date.includes('T')) {
+        return date + ':00';
+      }
+      // For other string formats, try to parse and format
+      const d = new Date(date);
+      return d.toISOString().slice(0, 19);
+    }
+    const d = new Date(date);
+    return d.toISOString().slice(0, 19);
+  }),
+  convertFromUTC: jest.fn((date, timezone) => {
+    // Simple mock: return the date as a Date object
+    if (!date) return null;
+    return new Date(date);
+  }),
+  formatDateTimeLocalInTimezone: jest.fn((date, timezone) => {
+    // Mock format for datetime-local input (YYYY-MM-DDTHH:mm)
+    if (!date) return '';
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return '';
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    const hours = String(d.getHours()).padStart(2, '0');
+    const minutes = String(d.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day}T${hours}:${minutes}`;
+  }),
+  formatDateOnlyInTimezone: jest.fn((date, timezone) => {
+    // Mock format for date input (YYYY-MM-DD)
+    if (!date) return '';
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return '';
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }),
+  convertDateTimeLocalToUTC: jest.fn((datetimeLocal, timezone) => {
+    // Simple mock: just add seconds if missing to match expected format
+    if (!datetimeLocal) return undefined;
+    if (datetimeLocal.includes('T')) {
+      // If it already has seconds, return as is
+      if (datetimeLocal.match(/\d{2}:\d{2}:\d{2}$/)) {
+        return datetimeLocal;
+      }
+      // If it only has hours:minutes, add :00 for seconds
+      if (datetimeLocal.match(/\d{2}:\d{2}$/)) {
+        return datetimeLocal + ':00';
+      }
+    }
+    return datetimeLocal;
+  })
+}));
+
+// Mock AuthContext
+jest.mock('../context/AuthContext', () => ({
+  useAuth: () => ({
+    user: {
+      id: 1,
+      username: 'testuser',
+      preferred_timezone: 'UTC'
+    }
+  })
+}));
+
 // Set test timeout
 jest.setTimeout(10000);
 
@@ -286,8 +362,8 @@ describe('EventModal Component', () => {
       expect(onSave).toHaveBeenCalledWith({
         title: 'Test Event',
         description: 'Test Description',
-        start_date: '2025-07-13T10:00',
-        end_date: '2025-07-13T11:00',
+        start_date: '2025-07-13T10:00:00', // Updated to match UTC conversion format
+        end_date: '2025-07-13T11:00:00',   // Updated to match UTC conversion format
         is_all_day: false,
         color: '#6b73ff',
         tag: 'personal',

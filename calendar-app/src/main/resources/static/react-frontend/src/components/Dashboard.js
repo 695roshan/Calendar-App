@@ -1,19 +1,24 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { authService } from '../services/api';
+import { authService, timezoneService } from '../services/api';
 
 const Dashboard = () => {
-  const { user, logout } = useAuth();
+  const { user, logout, updateUser } = useAuth();
   const navigate = useNavigate();
   const [showPasswordChange, setShowPasswordChange] = useState(false);
+  const [showTimezoneChange, setShowTimezoneChange] = useState(false);
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
     newPassword: '',
     confirmPassword: ''
   });
+  const [selectedTimezone, setSelectedTimezone] = useState(user?.preferred_timezone || 'UTC');
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
+  const [timezoneLoading, setTimezoneLoading] = useState(false);
+
+  const timezones = timezoneService.getDetailedTimezones();
 
   const handleLogout = () => {
     logout();
@@ -63,6 +68,26 @@ const Dashboard = () => {
     }
   };
 
+  const handleTimezoneChange = async (e) => {
+    e.preventDefault();
+    setMessage('');
+    setTimezoneLoading(true);
+
+    try {
+      const result = await authService.updateTimezone(user.id, selectedTimezone);
+      
+      if (result.success) {
+        updateUser(result.user);
+        setMessage('Timezone updated successfully!');
+        setShowTimezoneChange(false);
+      }
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setTimezoneLoading(false);
+    }
+  };
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setPasswordData(prev => ({
@@ -98,12 +123,71 @@ const Dashboard = () => {
         <h3>Your Profile</h3>
         <div className="user-detail" data-testid="user-name"><strong>Name:</strong> {user.name}</div>
         <div className="user-detail" data-testid="user-username"><strong>Username:</strong> {user.username}</div>
-        <div className="user-detail" data-testid="user-timezone"><strong>Timezone:</strong> {user.preferred_timezone}</div>
+        <div className="user-detail" data-testid="user-timezone">
+          <strong>Timezone:</strong> {user.preferred_timezone}
+          <button 
+            onClick={() => {
+              setShowTimezoneChange(true);
+              setSelectedTimezone(user.preferred_timezone);
+              setMessage('');
+            }} 
+            className="btn btn-sm btn-outline"
+            style={{ marginLeft: '10px', fontSize: '12px', padding: '4px 8px' }}
+            data-testid="change-timezone-button"
+          >
+            Change
+          </button>
+        </div>
       </div>
 
       {message && (
         <div className={`message ${message.includes('successfully') ? 'success' : 'error'}`} data-testid="message">
           {message}
+        </div>
+      )}
+
+      {showTimezoneChange && (
+        <div className="timezone-section" data-testid="timezone-section" style={{ marginBottom: '2rem' }}>
+          <form onSubmit={handleTimezoneChange} className="auth-form" data-testid="timezone-form">
+            <h3>Change Timezone</h3>
+            
+            <div className="form-group">
+              <label htmlFor="timezone" className="form-label">Select Timezone</label>
+              <select
+                id="timezone"
+                name="timezone"
+                value={selectedTimezone}
+                onChange={(e) => setSelectedTimezone(e.target.value)}
+                className="form-input"
+                required
+                data-testid="timezone-select"
+              >
+                {timezones.map(timezone => (
+                  <option key={timezone.value} value={timezone.value}>
+                    {timezone.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <button type="submit" disabled={timezoneLoading} className="btn btn-primary" data-testid="update-timezone-button">
+                {timezoneLoading ? <span className="loading" role="generic" aria-label="loading"></span> : 'Update Timezone'}
+              </button>
+              <button 
+                type="button" 
+                onClick={() => {
+                  setShowTimezoneChange(false);
+                  setSelectedTimezone(user.preferred_timezone);
+                  setMessage('');
+                }} 
+                className="btn btn-secondary"
+                data-testid="cancel-timezone-button"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

@@ -159,6 +159,35 @@ export const authService = {
     } catch (error) {
       throw new Error('Failed to update profile');
     }
+  },
+
+  // Update user timezone
+  updateTimezone: async (userId, timezone) => {
+    try {
+      // Get current user data
+      const userResponse = await api.get(`/users/${userId}`);
+      const user = userResponse.data;
+      
+      // Update with new timezone
+      const updatedUser = {
+        ...user,
+        preferred_timezone: timezone
+      };
+      
+      await api.put(`/users/${userId}`, updatedUser);
+      
+      return { 
+        success: true,
+        user: {
+          id: user.id,
+          name: user.name,
+          username: user.username,
+          preferred_timezone: timezone
+        }
+      };
+    } catch (error) {
+      throw new Error('Timezone update failed. Please try again.');
+    }
   }
 };
 
@@ -278,15 +307,63 @@ export const timezoneService = {
   getTimezones: () => {
     return [
       'UTC',
-      'EST', // Eastern Standard Time
-      'CST', // Central Standard Time
-      'MST', // Mountain Standard Time
-      'PST', // Pacific Standard Time
-      'GMT', // Greenwich Mean Time
-      'CET', // Central European Time
-      'JST', // Japan Standard Time
-      'AEST', // Australian Eastern Standard Time
-      'IST', // India Standard Time
+      'GMT',
+      'CET',
+      'EET',
+      'EST',
+      'CST',
+      'MST',
+      'PST',
+      'JST',
+      'AEST'
+    ];
+  },
+
+  // Get detailed timezone list with labels for UI components
+  getDetailedTimezones: () => {
+    return [
+      { value: 'UTC', label: 'UTC (Coordinated Universal Time)' },
+      { value: 'America/New_York', label: 'Eastern Time (US & Canada)' },
+      { value: 'America/Chicago', label: 'Central Time (US & Canada)' },
+      { value: 'America/Denver', label: 'Mountain Time (US & Canada)' },
+      { value: 'America/Los_Angeles', label: 'Pacific Time (US & Canada)' },
+      { value: 'America/Anchorage', label: 'Alaska Time' },
+      { value: 'Pacific/Honolulu', label: 'Hawaii Time' },
+      { value: 'Europe/London', label: 'Greenwich Mean Time (London)' },
+      { value: 'Europe/Paris', label: 'Central European Time (Paris)' },
+      { value: 'Europe/Berlin', label: 'Central European Time (Berlin)' },
+      { value: 'Europe/Rome', label: 'Central European Time (Rome)' },
+      { value: 'Europe/Madrid', label: 'Central European Time (Madrid)' },
+      { value: 'Europe/Amsterdam', label: 'Central European Time (Amsterdam)' },
+      { value: 'Europe/Stockholm', label: 'Central European Time (Stockholm)' },
+      { value: 'Europe/Vienna', label: 'Central European Time (Vienna)' },
+      { value: 'Europe/Zurich', label: 'Central European Time (Zurich)' },
+      { value: 'Europe/Warsaw', label: 'Central European Time (Warsaw)' },
+      { value: 'Europe/Prague', label: 'Central European Time (Prague)' },
+      { value: 'Europe/Budapest', label: 'Central European Time (Budapest)' },
+      { value: 'Europe/Brussels', label: 'Central European Time (Brussels)' },
+      { value: 'Europe/Copenhagen', label: 'Central European Time (Copenhagen)' },
+      { value: 'Europe/Oslo', label: 'Central European Time (Oslo)' },
+      { value: 'Europe/Helsinki', label: 'Eastern European Time (Helsinki)' },
+      { value: 'Europe/Moscow', label: 'Moscow Time' },
+      { value: 'Asia/Tokyo', label: 'Japan Standard Time' },
+      { value: 'Asia/Shanghai', label: 'China Standard Time' },
+      { value: 'Asia/Hong_Kong', label: 'Hong Kong Time' },
+      { value: 'Asia/Singapore', label: 'Singapore Time' },
+      { value: 'Asia/Seoul', label: 'Korea Standard Time' },
+      { value: 'Asia/Kolkata', label: 'India Standard Time' },
+      { value: 'Asia/Dubai', label: 'Gulf Standard Time' },
+      { value: 'Australia/Sydney', label: 'Australian Eastern Time' },
+      { value: 'Australia/Melbourne', label: 'Australian Eastern Time' },
+      { value: 'Australia/Perth', label: 'Australian Western Time' },
+      { value: 'Pacific/Auckland', label: 'New Zealand Time' },
+      { value: 'America/Toronto', label: 'Eastern Time (Toronto)' },
+      { value: 'America/Vancouver', label: 'Pacific Time (Vancouver)' },
+      { value: 'America/Mexico_City', label: 'Central Time (Mexico City)' },
+      { value: 'America/Sao_Paulo', label: 'Brasilia Time' },
+      { value: 'America/Buenos_Aires', label: 'Argentina Time' },
+      { value: 'Africa/Cairo', label: 'Eastern European Time (Cairo)' },
+      { value: 'Africa/Johannesburg', label: 'South Africa Standard Time' }
     ];
   }
 };

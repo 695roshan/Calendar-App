@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import Dashboard from '../components/Dashboard';
 import { useAuth } from '../context/AuthContext';
-import { authService } from '../services/api';
+import { authService, timezoneService } from '../services/api';
 
 // Mock the context and services
 jest.mock('../context/AuthContext');
@@ -26,13 +26,25 @@ describe('Dashboard', () => {
   };
   
   const mockLogout = jest.fn();
+  const mockUpdateUser = jest.fn();
+
+  const mockTimezones = [
+    { value: 'UTC', label: 'UTC (Coordinated Universal Time)' },
+    { value: 'America/New_York', label: 'Eastern Time (US & Canada)' },
+    { value: 'Asia/Tokyo', label: 'Japan Standard Time' },
+    { value: 'Europe/London', label: 'Greenwich Mean Time (London)' }
+  ];
 
   beforeEach(() => {
     jest.clearAllMocks();
     useAuth.mockReturnValue({
       user: mockUser,
-      logout: mockLogout
+      logout: mockLogout,
+      updateUser: mockUpdateUser
     });
+    
+    // Mock timezoneService
+    timezoneService.getDetailedTimezones.mockReturnValue(mockTimezones);
   });
 
   const renderComponent = () => {
@@ -475,6 +487,147 @@ describe('Dashboard', () => {
       
       // Should not call API with empty values
       expect(authService.changePassword).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Timezone Change Feature', () => {
+    test('shows timezone change form when change button is clicked', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changeTimezoneButton = screen.getByTestId('change-timezone-button');
+      await user.click(changeTimezoneButton);
+      
+      expect(screen.getByText('Change Timezone')).toBeInTheDocument();
+      expect(screen.getByTestId('timezone-select')).toBeInTheDocument();
+      expect(screen.getByTestId('update-timezone-button')).toBeInTheDocument();
+      expect(screen.getByTestId('cancel-timezone-button')).toBeInTheDocument();
+    });
+
+    test('cancels timezone change and hides form', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changeTimezoneButton = screen.getByTestId('change-timezone-button');
+      await user.click(changeTimezoneButton);
+      
+      expect(screen.getByTestId('timezone-section')).toBeInTheDocument();
+      
+      const cancelButton = screen.getByTestId('cancel-timezone-button');
+      await user.click(cancelButton);
+      
+      expect(screen.queryByTestId('timezone-section')).not.toBeInTheDocument();
+    });
+
+    test('successfully changes timezone', async () => {
+      const user = userEvent.setup();
+      const updatedUser = { ...mockUser, preferred_timezone: 'Asia/Tokyo' };
+      authService.updateTimezone.mockResolvedValue({
+        success: true,
+        user: updatedUser
+      });
+      
+      renderComponent();
+      
+      const changeTimezoneButton = screen.getByTestId('change-timezone-button');
+      await user.click(changeTimezoneButton);
+      
+      const timezoneSelect = screen.getByTestId('timezone-select');
+      const updateButton = screen.getByTestId('update-timezone-button');
+      
+      await user.selectOptions(timezoneSelect, 'Asia/Tokyo');
+      await user.click(updateButton);
+      
+      await waitFor(() => {
+        expect(authService.updateTimezone).toHaveBeenCalledWith(1, 'Asia/Tokyo');
+      });
+      
+      await waitFor(() => {
+        expect(mockUpdateUser).toHaveBeenCalledWith(updatedUser);
+        expect(screen.getByText('Timezone updated successfully!')).toBeInTheDocument();
+      });
+      
+      expect(screen.queryByTestId('timezone-section')).not.toBeInTheDocument();
+    });
+
+    test('handles timezone update error', async () => {
+      const user = userEvent.setup();
+      const errorMessage = 'Failed to update timezone';
+      authService.updateTimezone.mockRejectedValue(new Error(errorMessage));
+      
+      renderComponent();
+      
+      const changeTimezoneButton = screen.getByTestId('change-timezone-button');
+      await user.click(changeTimezoneButton);
+      
+      const timezoneSelect = screen.getByTestId('timezone-select');
+      const updateButton = screen.getByTestId('update-timezone-button');
+      
+      await user.selectOptions(timezoneSelect, 'Europe/London');
+      await user.click(updateButton);
+      
+      await waitFor(() => {
+        expect(authService.updateTimezone).toHaveBeenCalledWith(1, 'Europe/London');
+      });
+      
+      await waitFor(() => {
+        expect(screen.getByText(errorMessage)).toBeInTheDocument();
+      });
+      
+      // Form should still be visible after error
+      expect(screen.getByTestId('timezone-section')).toBeInTheDocument();
+    });
+
+    test('clears message when opening timezone change form', async () => {
+      const user = userEvent.setup();
+      authService.updateTimezone.mockRejectedValue(new Error('Some error'));
+      
+      renderComponent();
+      
+      // First, create an error message
+      const changeTimezoneButton = screen.getByTestId('change-timezone-button');
+      await user.click(changeTimezoneButton);
+      
+      const updateButton = screen.getByTestId('update-timezone-button');
+      await user.click(updateButton);
+      
+      await waitFor(() => {
+        expect(screen.getByText('Some error')).toBeInTheDocument();
+      });
+      
+      // Cancel and reopen - message should be cleared
+      const cancelButton = screen.getByTestId('cancel-timezone-button');
+      await user.click(cancelButton);
+      
+      await user.click(changeTimezoneButton);
+      
+      expect(screen.queryByText('Some error')).not.toBeInTheDocument();
+    });
+
+    test('resets selected timezone when canceling', async () => {
+      const user = userEvent.setup();
+      renderComponent();
+      
+      const changeTimezoneButton = screen.getByTestId('change-timezone-button');
+      await user.click(changeTimezoneButton);
+      
+      const timezoneSelect = screen.getByTestId('timezone-select');
+      
+      // Initially should show user's current timezone
+      expect(timezoneSelect.value).toBe('America/New_York');
+      
+      // Change selection
+      await user.selectOptions(timezoneSelect, 'Asia/Tokyo');
+      expect(timezoneSelect.value).toBe('Asia/Tokyo');
+      
+      // Cancel - should reset to original
+      const cancelButton = screen.getByTestId('cancel-timezone-button');
+      await user.click(cancelButton);
+      
+      // Open again and check if reset
+      await user.click(changeTimezoneButton);
+      const newTimezoneSelect = screen.getByTestId('timezone-select');
+      expect(newTimezoneSelect.value).toBe('America/New_York');
     });
   });
 });
