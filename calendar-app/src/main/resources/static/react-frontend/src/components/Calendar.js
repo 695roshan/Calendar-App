@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { eventService } from '../services/api';
-import { convertFromUTC, formatDateInTimezone } from '../utils/timezone';
+import { convertFromUTC } from '../utils/timezone';
 import EventModal from './EventModal';
 import UserProfileDropdown from './UserProfileDropdown';
 import './Calendar.css';
@@ -18,6 +18,130 @@ const Calendar = () => {
   const [selectedDate, setSelectedDate] = useState(null);
   const [notificationPermission, setNotificationPermission] = useState('default');
   const [notifiedEvents, setNotifiedEvents] = useState(new Set());
+
+  // Generate repeated event instances for a given date range
+  const generateRepeatedEvents = useCallback((events, startDate, endDate) => {
+    const repeatedEvents = [];
+    
+    events.forEach(event => {
+      // Convert UTC dates to user timezone for processing
+      const eventStart = convertFromUTC(event.start_date, userTimezone);
+      const eventEnd = convertFromUTC(event.end_date, userTimezone);
+      
+      if (event.repeat === 'NONE' || !event.repeat) {
+        // For non-repeating events, add only if they fall within the date range
+        // Use a more lenient date comparison that considers the event might span multiple days
+        if ((eventStart >= startDate && eventStart <= endDate) || 
+            (eventEnd >= startDate && eventEnd <= endDate) ||
+            (eventStart <= startDate && eventEnd >= endDate)) {
+          repeatedEvents.push({
+            ...event,
+            // Keep original UTC dates but also provide converted dates for display
+            displayStartDate: eventStart,
+            displayEndDate: eventEnd
+          });
+        }
+        return;
+      }
+      
+      const eventDuration = eventEnd.getTime() - eventStart.getTime();
+      
+      // Calculate repeat interval in milliseconds
+      let intervalMs = 0;
+      switch (event.repeat) {
+        case 'HOURLY':
+          intervalMs = 60 * 60 * 1000; // 1 hour
+          break;
+        case 'DAILY':
+          intervalMs = 24 * 60 * 60 * 1000; // 1 day
+          break;
+        case 'WEEKLY':
+          intervalMs = 7 * 24 * 60 * 60 * 1000; // 1 week
+          break;
+        case 'MONTHLY':
+          intervalMs = 30 * 24 * 60 * 60 * 1000; // Approximate 1 month
+          break;
+        case 'YEARLY':
+          intervalMs = 365 * 24 * 60 * 60 * 1000; // Approximate 1 year
+          break;
+        default:
+          repeatedEvents.push(event);
+          return;
+      }
+      
+      // Generate instances within the date range
+      let currentEventStart = new Date(eventStart);
+      let instanceCount = 0;
+      // Set reasonable limits based on repeat type to prevent infinite loops
+      // while still allowing sufficient repetitions for practical use
+      let maxInstances;
+      switch (event.repeat) {
+        case 'HOURLY':
+          maxInstances = 744; // ~1 month of hourly events (24 * 31)
+          break;
+        case 'DAILY':
+          maxInstances = 1095; // ~3 years of daily events (365 * 3)
+          break;
+        case 'WEEKLY':
+          maxInstances = 260; // ~5 years of weekly events (52 * 5)
+          break;
+        case 'MONTHLY':
+          maxInstances = 120; // ~10 years of monthly events (12 * 10)
+          break;
+        case 'YEARLY':
+          maxInstances = 50; // 50 years of yearly events
+          break;
+        default:
+          maxInstances = 1000; // Fallback for any other repeat types
+      }
+      
+      while (currentEventStart <= endDate && instanceCount < maxInstances) {
+        if (currentEventStart >= startDate) {
+          const currentEventEnd = new Date(currentEventStart.getTime() + eventDuration);
+          
+          if (instanceCount === 0) {
+            // For the original event, preserve the original UTC dates
+            repeatedEvents.push({
+              ...event,
+              displayStartDate: currentEventStart,
+              displayEndDate: currentEventEnd,
+              isRepeatedInstance: false,
+              originalEventId: event.event_id
+            });
+          } else {
+            // For repeated instances, use the calculated dates
+            repeatedEvents.push({
+              ...event,
+              event_id: `${event.event_id}_${instanceCount}`,
+              start_date: currentEventStart.toISOString(),
+              end_date: currentEventEnd.toISOString(),
+              displayStartDate: currentEventStart,
+              displayEndDate: currentEventEnd,
+              isRepeatedInstance: true,
+              originalEventId: event.event_id
+            });
+          }
+        }
+        
+        // Calculate next occurrence
+        if (event.repeat === 'MONTHLY') {
+          // Handle monthly repetition more accurately
+          currentEventStart = new Date(currentEventStart);
+          currentEventStart.setMonth(currentEventStart.getMonth() + 1);
+        } else if (event.repeat === 'YEARLY') {
+          // Handle yearly repetition more accurately
+          currentEventStart = new Date(currentEventStart);
+          currentEventStart.setFullYear(currentEventStart.getFullYear() + 1);
+        } else {
+          currentEventStart = new Date(currentEventStart.getTime() + intervalMs);
+        }
+        
+        instanceCount++;
+      }
+    });
+    
+    return repeatedEvents;
+  }, [userTimezone]);
 
   // Request notification permission when component mounts
   useEffect(() => {
@@ -100,7 +224,7 @@ const Calendar = () => {
     const intervalId = setInterval(checkUpcomingEvents, 60000); // Check every minute
 
     return () => clearInterval(intervalId);
-  }, [events, notificationPermission, notifiedEvents, userTimezone]);
+  }, [events, notificationPermission, notifiedEvents, userTimezone, generateRepeatedEvents]);
 
   // Clean up old notified events to prevent memory buildup
   useEffect(() => {
@@ -233,130 +357,6 @@ const Calendar = () => {
       console.error('Error deleting event:', error);
       alert('Failed to delete event. Please try again.');
     }
-  };
-
-  // Generate repeated event instances for a given date range
-  const generateRepeatedEvents = (events, startDate, endDate) => {
-    const repeatedEvents = [];
-    
-    events.forEach(event => {
-      // Convert UTC dates to user timezone for processing
-      const eventStart = convertFromUTC(event.start_date, userTimezone);
-      const eventEnd = convertFromUTC(event.end_date, userTimezone);
-      
-      if (event.repeat === 'NONE' || !event.repeat) {
-        // For non-repeating events, add only if they fall within the date range
-        // Use a more lenient date comparison that considers the event might span multiple days
-        if ((eventStart >= startDate && eventStart <= endDate) || 
-            (eventEnd >= startDate && eventEnd <= endDate) ||
-            (eventStart <= startDate && eventEnd >= endDate)) {
-          repeatedEvents.push({
-            ...event,
-            // Keep original UTC dates but also provide converted dates for display
-            displayStartDate: eventStart,
-            displayEndDate: eventEnd
-          });
-        }
-        return;
-      }
-      
-      const eventDuration = eventEnd.getTime() - eventStart.getTime();
-      
-      // Calculate repeat interval in milliseconds
-      let intervalMs = 0;
-      switch (event.repeat) {
-        case 'HOURLY':
-          intervalMs = 60 * 60 * 1000; // 1 hour
-          break;
-        case 'DAILY':
-          intervalMs = 24 * 60 * 60 * 1000; // 1 day
-          break;
-        case 'WEEKLY':
-          intervalMs = 7 * 24 * 60 * 60 * 1000; // 1 week
-          break;
-        case 'MONTHLY':
-          intervalMs = 30 * 24 * 60 * 60 * 1000; // Approximate 1 month
-          break;
-        case 'YEARLY':
-          intervalMs = 365 * 24 * 60 * 60 * 1000; // Approximate 1 year
-          break;
-        default:
-          repeatedEvents.push(event);
-          return;
-      }
-      
-      // Generate instances within the date range
-      let currentEventStart = new Date(eventStart);
-      let instanceCount = 0;
-      // Set reasonable limits based on repeat type to prevent infinite loops
-      // while still allowing sufficient repetitions for practical use
-      let maxInstances;
-      switch (event.repeat) {
-        case 'HOURLY':
-          maxInstances = 744; // ~1 month of hourly events (24 * 31)
-          break;
-        case 'DAILY':
-          maxInstances = 1095; // ~3 years of daily events (365 * 3)
-          break;
-        case 'WEEKLY':
-          maxInstances = 260; // ~5 years of weekly events (52 * 5)
-          break;
-        case 'MONTHLY':
-          maxInstances = 120; // ~10 years of monthly events (12 * 10)
-          break;
-        case 'YEARLY':
-          maxInstances = 50; // 50 years of yearly events
-          break;
-        default:
-          maxInstances = 1000; // Fallback for any other repeat types
-      }
-      
-      while (currentEventStart <= endDate && instanceCount < maxInstances) {
-        if (currentEventStart >= startDate) {
-          const currentEventEnd = new Date(currentEventStart.getTime() + eventDuration);
-          
-          if (instanceCount === 0) {
-            // For the original event, preserve the original UTC dates
-            repeatedEvents.push({
-              ...event,
-              displayStartDate: currentEventStart,
-              displayEndDate: currentEventEnd,
-              isRepeatedInstance: false,
-              originalEventId: event.event_id
-            });
-          } else {
-            // For repeated instances, use the calculated dates
-            repeatedEvents.push({
-              ...event,
-              event_id: `${event.event_id}_${instanceCount}`,
-              start_date: currentEventStart.toISOString(),
-              end_date: currentEventEnd.toISOString(),
-              displayStartDate: currentEventStart,
-              displayEndDate: currentEventEnd,
-              isRepeatedInstance: true,
-              originalEventId: event.event_id
-            });
-          }
-        }
-        
-        // Calculate next occurrence
-        if (event.repeat === 'MONTHLY') {
-          // Handle monthly repetition more accurately
-          currentEventStart = new Date(currentEventStart);
-          currentEventStart.setMonth(currentEventStart.getMonth() + 1);
-        } else if (event.repeat === 'YEARLY') {
-          // Handle yearly repetition more accurately
-          currentEventStart = new Date(currentEventStart);
-          currentEventStart.setFullYear(currentEventStart.getFullYear() + 1);
-        } else {
-          currentEventStart = new Date(currentEventStart.getTime() + intervalMs);
-        }
-        
-        instanceCount++;
-      }
-    });
-    
-    return repeatedEvents;
   };
 
   const navigateDate = (direction) => {
