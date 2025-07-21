@@ -299,6 +299,109 @@ export const eventService = {
     } catch (error) {
       throw new Error('Failed to fetch events by recurrence');
     }
+  },
+
+  // Generate shareable link for an event
+  generateShareableLink: async (eventId) => {
+    try {
+      const response = await api.get(`/events/${eventId}/share`);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to generate shareable link');
+    }
+  },
+
+  // Get event by share token
+  getEventByShareToken: async (shareToken) => {
+    try {
+      const response = await api.get(`/events/shared/${shareToken}`);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to fetch shared event');
+    }
+  }
+};
+
+// Event user collaboration service
+export const eventUserService = {
+  // Get all collaborators for an event
+  getEventCollaborators: async (eventId) => {
+    try {
+      const response = await api.get(`/eventusers/event/${eventId}`);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to fetch event collaborators');
+    }
+  },
+
+  // Get events user has access to
+  getUserEvents: async (userId) => {
+    try {
+      const response = await api.get(`/eventusers/user/${userId}`);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to fetch user events');
+    }
+  },
+
+  // Add collaborator to an event
+  addCollaborator: async (eventId, userId, canEdit = false) => {
+    try {
+      const eventUser = {
+        event_id: eventId,
+        user_id: userId,
+        can_edit: canEdit
+      };
+      await api.post('/eventusers', eventUser);
+      return { success: true };
+    } catch (error) {
+      throw new Error('Failed to add collaborator');
+    }
+  },
+
+  // Update collaborator permissions
+  updateCollaboratorPermissions: async (eventId, userId, canEdit) => {
+    try {
+      const eventUser = {
+        event_id: eventId,
+        user_id: userId,
+        can_edit: canEdit
+      };
+      await api.put(`/eventusers/${eventId}/${userId}`, eventUser);
+      return { success: true };
+    } catch (error) {
+      throw new Error('Failed to update collaborator permissions');
+    }
+  },
+
+  // Remove collaborator from an event
+  removeCollaborator: async (eventId, userId) => {
+    try {
+      await api.delete(`/eventusers/${eventId}/${userId}`);
+      return { success: true };
+    } catch (error) {
+      throw new Error('Failed to remove collaborator');
+    }
+  },
+
+  // Get users who can edit an event
+  getEventEditors: async (eventId) => {
+    try {
+      const response = await api.get(`/eventusers/event/${eventId}/editors`);
+      return response.data;
+    } catch (error) {
+      throw new Error('Failed to fetch event editors');
+    }
+  },
+
+  // Check if user can edit an event
+  canUserEditEvent: async (eventId, userId) => {
+    try {
+      const response = await api.get(`/eventusers/${eventId}/${userId}`);
+      return response.data.can_edit;
+    } catch (error) {
+      return false; // If not found, user can't edit
+    }
   }
 };
 

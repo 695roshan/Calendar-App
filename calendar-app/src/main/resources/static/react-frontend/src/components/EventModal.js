@@ -9,9 +9,15 @@ import {
 } from '../utils/timezone';
 import './EventModal.css';
 
-const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
+const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
   const { user } = useAuth();
   const userTimezone = user?.preferred_timezone || 'UTC';
+  
+  // Permission checks
+  const isOwner = event?.owner_id === user?.id;
+  const canEdit = event?.canEdit || isOwner || false;
+  const isShared = event?.isShared || false;
+  const isViewOnly = isShared && !canEdit;
   
   const [formData, setFormData] = useState({
     title: '',
@@ -213,6 +219,12 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
   const handleSubmit = (e) => {
     e.preventDefault();
     
+    // Prevent saving if user doesn't have edit permissions
+    if (isViewOnly) {
+      setErrorMessage('You can only view this shared event. Contact the owner to request edit permissions.');
+      return;
+    }
+    
     if (!validateForm()) {
       return;
     }
@@ -246,6 +258,12 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
 
   const handleDelete = () => {
     if (event) {
+      // Only owners can delete events
+      if (!isOwner) {
+        setErrorMessage('Only the event owner can delete this event.');
+        return;
+      }
+      
       if (window.confirm('Are you sure you want to delete this event?')) {
         onDelete(event.event_id);
       }
@@ -273,7 +291,14 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
     <div className="modal-overlay" onClick={onClose} data-testid="modal-overlay">
       <div className="event-modal" onClick={(e) => e.stopPropagation()} data-testid="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div className="modal-header">
-          <h3 id="modal-title">{event ? 'Edit Event' : 'Event Details'}</h3>
+          <div className="header-content">
+            <h3 id="modal-title">{event ? 'Edit Event' : 'Event Details'}</h3>
+            {isViewOnly && (
+              <div className="shared-event-indicator">
+                <span className="shared-badge">👁️ Shared Event (View Only)</span>
+              </div>
+            )}
+          </div>
           <button className="close-btn" onClick={onClose}>×</button>
         </div>
         
@@ -287,8 +312,9 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
               name="title"
               value={formData.title}
               onChange={handleInputChange}
-              className={`form-input ${errors.title ? 'error' : ''}`}
+              className={`form-input ${errors.title ? 'error' : ''} ${isViewOnly ? 'readonly' : ''}`}
               placeholder="Event title"
+              readOnly={isViewOnly}
             />
             {errors.title && <span className="error-text">{errors.title}</span>}
           </div>
@@ -304,7 +330,8 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
                 name="start_date"
                 value={formData.start_date}
                 onChange={handleInputChange}
-                className={`form-input ${errors.start_date ? 'error' : ''}`}
+                className={`form-input ${errors.start_date ? 'error' : ''} ${isViewOnly ? 'readonly' : ''}`}
+                readOnly={isViewOnly}
               />
               {errors.start_date && <span className="error-text">{errors.start_date}</span>}
             </div>
@@ -319,7 +346,8 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
                 name="end_date"
                 value={formData.end_date}
                 onChange={handleInputChange}
-                className={`form-input ${errors.end_date ? 'error' : ''}`}
+                className={`form-input ${errors.end_date ? 'error' : ''} ${isViewOnly ? 'readonly' : ''}`}
+                readOnly={isViewOnly}
               />
               {errors.end_date && <span className="error-text">{errors.end_date}</span>}
             </div>
@@ -334,6 +362,7 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
                 checked={formData.is_all_day}
                 onChange={handleInputChange}
                 className="checkbox-input"
+                disabled={isViewOnly}
               />
               All Day Event
             </label>
@@ -346,9 +375,10 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
               name="description"
               value={formData.description}
               onChange={handleInputChange}
-              className="form-textarea"
+              className={`form-textarea ${isViewOnly ? 'readonly' : ''}`}
               placeholder="Event description (optional)"
               rows={3}
+              readOnly={isViewOnly}
             />
           </div>
           
@@ -359,7 +389,8 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
                 name="tag"
                 value={formData.tag}
                 onChange={handleInputChange}
-                className="form-select"
+                className={`form-select ${isViewOnly ? 'readonly' : ''}`}
+                disabled={isViewOnly}
               >
                 {tagOptions.map(option => (
                   <option key={option.value} value={option.value}>
@@ -375,7 +406,8 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
                 name="repeat"
                 value={formData.repeat}
                 onChange={handleInputChange}
-                className="form-select"
+                className={`form-select ${isViewOnly ? 'readonly' : ''}`}
+                disabled={isViewOnly}
               >
                 <option value="NONE">No repeat</option>
                 <option value="DAILY">Daily</option>
@@ -393,8 +425,9 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
               name="location"
               value={formData.location}
               onChange={handleInputChange}
-              className="form-input"
+              className={`form-input ${isViewOnly ? 'readonly' : ''}`}
               placeholder="Event location (optional)"
+              readOnly={isViewOnly}
             />
           </div>
           
@@ -406,17 +439,19 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
               name="color"
               value={formData.color}
               onChange={handleInputChange}
-              className="form-input"
+              className={`form-input ${isViewOnly ? 'readonly' : ''}`}
+              disabled={isViewOnly}
             />
             <div className="color-picker">
               {colorOptions.map(color => (
                 <button
                   key={color}
                   type="button"
-                  className={`color-option ${formData.color === color ? 'selected' : ''}`}
+                  className={`color-option ${formData.color === color ? 'selected' : ''} ${isViewOnly ? 'disabled' : ''}`}
                   style={{ backgroundColor: color }}
-                  onClick={() => setFormData(prev => ({ ...prev, color }))}
+                  onClick={() => !isViewOnly && setFormData(prev => ({ ...prev, color }))}
                   title={color}
+                  disabled={isViewOnly}
                 />
               ))}
             </div>
@@ -441,7 +476,17 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
           
           <div className="modal-footer">
             <div className="footer-left">
-              {event && (
+              {event && isOwner && (
+                <button
+                  type="button"
+                  className="btn btn-info share-btn"
+                  onClick={() => onShare && onShare(event)}
+                >
+                  📤 Share
+                </button>
+              )}
+              
+              {event && isOwner && (
                 <button
                   type="button"
                   className="btn btn-danger"
@@ -449,6 +494,13 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
                 >
                   Delete Event
                 </button>
+              )}
+              
+              {isViewOnly && (
+                <div className="view-only-info">
+                  <span className="permission-badge view-only">👁️ View Only</span>
+                  <small>You can only view this shared event</small>
+                </div>
               )}
             </div>
             
@@ -458,14 +510,16 @@ const EventModal = ({ event, date, onSave, onDelete, onClose }) => {
                 className="btn btn-secondary"
                 onClick={onClose}
               >
-                Cancel
+                {isViewOnly ? 'Close' : 'Cancel'}
               </button>
-              <button
-                type="submit"
-                className="btn btn-primary"
-              >
-                {event ? 'Update Event' : 'Save Event'}
-              </button>
+              {!isViewOnly && (
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                >
+                  {event ? 'Update Event' : 'Save Event'}
+                </button>
+              )}
             </div>
           </div>
         </form>
