@@ -1114,6 +1114,7 @@ const Calendar = () => {
             setShowSharingModal(true);
           }}
           onClose={() => setShowEventModal(false)}
+          onCollaboratorsUpdated={fetchEvents}
         />
       )}
       

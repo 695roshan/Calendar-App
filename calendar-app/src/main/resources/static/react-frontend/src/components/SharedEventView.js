@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { eventService, eventUserService } from '../services/api';
+import { eventService, eventUserService, authService } from '../services/api';
 import { convertFromUTC } from '../utils/timezone';
 import './SharedEventView.css';
 
@@ -16,11 +16,23 @@ const SharedEventView = () => {
   const [isJoining, setIsJoining] = useState(false);
   const [hasJoined, setHasJoined] = useState(false);
   const [joinError, setJoinError] = useState('');
+  const [eventOwner, setEventOwner] = useState(null);
 
   const loadSharedEvent = useCallback(async () => {
     try {
       const sharedEvent = await eventService.getEventByShareToken(shareToken);
       setEvent(sharedEvent);
+      
+      // Load owner information
+      if (sharedEvent.owner_id) {
+        try {
+          const ownerData = await authService.getProfile(sharedEvent.owner_id);
+          setEventOwner(ownerData);
+        } catch (ownerError) {
+          console.error('Error loading event owner:', ownerError);
+          // Continue without owner info if it fails
+        }
+      }
     } catch (error) {
       console.error('Error loading shared event:', error);
       setError('Event not found or link is invalid');
@@ -190,6 +202,16 @@ const SharedEventView = () => {
 
         <div className="event-details">
           <div className="detail-group">
+            {eventOwner && (
+              <div className="detail-item">
+                <div className="detail-icon">👤</div>
+                <div className="detail-content">
+                  <div className="detail-label">Event Owner</div>
+                  <div className="detail-value">{eventOwner.name || eventOwner.username}</div>
+                </div>
+              </div>
+            )}
+
             <div className="detail-item">
               <div className="detail-icon">📅</div>
               <div className="detail-content">
@@ -270,46 +292,51 @@ const SharedEventView = () => {
         </div>
 
         <div className="event-actions">
-          {user ? (
-            hasJoined ? (
-              <div className="join-status">
-                <span className="join-success">✅ You've joined this event!</span>
-                <button onClick={() => navigate('/calendar')} className="btn btn-primary">
-                  View in Calendar
-                </button>
-              </div>
-            ) : event.owner_id === user.id ? (
-              <div className="owner-status">
-                <span className="owner-badge">👑 You own this event</span>
-                <button onClick={() => navigate('/calendar')} className="btn btn-primary">
-                  View in Calendar
-                </button>
-              </div>
+          <div className="primary-actions">
+            {user ? (
+              hasJoined ? (
+                <div className="join-status">
+                  <span className="join-success">✅ You've joined this event!</span>
+                  <button onClick={() => navigate('/calendar')} className="btn btn-primary">
+                    View in Calendar
+                  </button>
+                </div>
+              ) : event.owner_id === user.id ? (
+                <div className="owner-status">
+                  <span className="owner-badge">👑 You own this event</span>
+                  <button onClick={() => navigate('/calendar')} className="btn btn-primary">
+                    View in Calendar
+                  </button>
+                </div>
+              ) : (
+                <div className="join-section">
+                  <button 
+                    onClick={handleJoinEvent} 
+                    disabled={isJoining}
+                    className="btn btn-success"
+                  >
+                    {isJoining ? 'Joining...' : '📅 Join Event'}
+                  </button>
+                  <button onClick={() => navigate('/calendar')} className="btn btn-primary">
+                    Open Calendar App
+                  </button>
+                </div>
+              )
             ) : (
-              <div className="join-section">
-                <button 
-                  onClick={handleJoinEvent} 
-                  disabled={isJoining}
-                  className="btn btn-success"
-                >
-                  {isJoining ? 'Joining...' : '📅 Join Event'}
-                </button>
-                <button onClick={() => navigate('/calendar')} className="btn btn-primary">
-                  Open Calendar App
+              <div className="login-prompt">
+                <p>Login to join this event and add it to your calendar</p>
+                <button onClick={() => navigate('/login')} className="btn btn-primary">
+                  Login
                 </button>
               </div>
-            )
-          ) : (
-            <div className="login-prompt">
-              <p>Login to join this event and add it to your calendar</p>
-              <button onClick={() => navigate('/login')} className="btn btn-primary">
-                Login
-              </button>
-            </div>
-          )}
-          <button onClick={() => window.history.back()} className="btn btn-secondary">
-            Go Back
-          </button>
+            )}
+          </div>
+          
+          <div className="secondary-actions">
+            <button onClick={() => window.history.back()} className="btn btn-secondary">
+              Go Back
+            </button>
+          </div>
           
           {joinError && (
             <div className="error-message">

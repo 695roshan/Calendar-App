@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { authService, eventUserService } from '../services/api';
 import { 
   convertToUTC, 
   convertFromUTC, 
@@ -9,7 +10,7 @@ import {
 } from '../utils/timezone';
 import './EventModal.css';
 
-const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
+const EventModal = ({ event, date, onSave, onDelete, onClose, onShare, onCollaboratorsUpdated }) => {
   const { user } = useAuth();
   const userTimezone = user?.preferred_timezone || 'UTC';
   
@@ -18,6 +19,7 @@ const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
   const canEdit = event?.canEdit || isOwner || false;
   const isShared = event?.isShared || false;
   const isViewOnly = isShared && !canEdit;
+  const isCollaborator = isShared && !isOwner && user;
   
   const [formData, setFormData] = useState({
     title: '',
@@ -32,6 +34,8 @@ const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
   });
   const [errors, setErrors] = useState({});
   const [errorMessage, setErrorMessage] = useState('');
+  const [eventOwner, setEventOwner] = useState(null);
+  const [isLeavingEvent, setIsLeavingEvent] = useState(false);
   const titleInputRef = useRef(null);
 
   useEffect(() => {
@@ -69,6 +73,20 @@ const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
         is_all_day: event.is_all_day || false,
         color: event.color || '#6b73ff'
       });
+
+      // Fetch owner information if event exists and has owner_id
+      if (event.owner_id && event.owner_id !== user?.id) {
+        authService.getProfile(event.owner_id)
+          .then(ownerData => {
+            setEventOwner(ownerData);
+          })
+          .catch(error => {
+            console.error('Failed to fetch event owner:', error);
+            setEventOwner(null);
+          });
+      } else {
+        setEventOwner(null);
+      }
     } else if (date) {
       // Creating new event - handle both Date objects and time strings
       let startDate, endDate;
@@ -96,7 +114,7 @@ const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
         end_date: endDate
       }));
     }
-  }, [event, date, userTimezone]);
+  }, [event, date, userTimezone, user?.id]);
 
   const formatDateTimeLocal = (date) => {
     const year = date.getFullYear();
@@ -256,6 +274,33 @@ const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
     onSave(eventData);
   };
 
+  const handleLeaveEvent = async () => {
+    if (!event || !user) return;
+    
+    if (window.confirm('Are you sure you want to leave this event? You will no longer be able to access it.')) {
+      setIsLeavingEvent(true);
+      setErrorMessage('');
+      
+      try {
+        // Use event.event_id to match the field used in delete and EventSharingModal
+        await eventUserService.removeCollaborator(event.event_id || event.id, user.id);
+        
+        // Refresh the calendar to remove the event from the user's view
+        if (onCollaboratorsUpdated) {
+          onCollaboratorsUpdated();
+        }
+        
+        // Close modal
+        onClose();
+      } catch (error) {
+        console.error('Error leaving event:', error);
+        setErrorMessage('Failed to leave event. Please try again.');
+      } finally {
+        setIsLeavingEvent(false);
+      }
+    }
+  };
+
   const handleDelete = () => {
     if (event) {
       // Only owners can delete events
@@ -300,6 +345,14 @@ const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
                 </span>
               )}
             </h3>
+            {event && eventOwner && (
+              <div className="event-owner-info">
+                <span className="owner-icon">👤</span>
+                <span className="owner-text">
+                  Event Owner: <strong>{eventOwner.name || eventOwner.username}</strong>
+                </span>
+              </div>
+            )}
           </div>
           <div className="header-actions">
             {isShared && (
@@ -488,6 +541,18 @@ const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
                   onClick={() => onShare && onShare(event)}
                 >
                   Share
+                </button>
+              )}
+              
+              {/* Leave event button for collaborators */}
+              {event && isCollaborator && (
+                <button
+                  type="button"
+                  className="btn btn-warning leave-btn"
+                  onClick={handleLeaveEvent}
+                  disabled={isLeavingEvent}
+                >
+                  {isLeavingEvent ? 'Leaving...' : 'Leave Event'}
                 </button>
               )}
               

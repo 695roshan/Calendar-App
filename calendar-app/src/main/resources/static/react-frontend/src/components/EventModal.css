@@ -1,11 +1,12 @@
-/* Modal Overlay */
+/* Modal Overlay - Light Theme */
 .modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(248, 250, 252, 0.8);
+  backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -16,13 +17,14 @@
 
 .event-modal {
   background: white;
-  border-radius: 12px;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+  border-radius: 16px;
+  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.1), 0 10px 20px rgba(0, 0, 0, 0.05);
   width: 100%;
   max-width: 480px;
   max-height: 90vh;
   overflow-y: auto;
   animation: slideIn 0.3s ease-out;
+  border: 1px solid #f1f5f9;
 }
 
 @keyframes fadeIn {
@@ -47,9 +49,9 @@
   justify-content: space-between;
   align-items: center;
   padding: 4px 18px;
-  border-bottom: 1px solid #e9ecef;
-  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
-  border-radius: 12px 12px 0 0;
+  border-bottom: 1px solid #e2e8f0;
+  background: linear-gradient(135deg, #fafbff 0%, #f4f7ff 100%);
+  border-radius: 16px 16px 0 0;
   min-height: 36px;
   position: relative;
 }
@@ -112,6 +114,34 @@
   border: 1px solid #90caf9;
   border-radius: 12px;
   font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.event-owner-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 100%);
+  border: 1px solid #bae6fd;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  color: #0f172a;
+}
+
+.owner-icon {
+  font-size: 14px;
+  color: #0284c7;
+}
+
+.owner-text {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.owner-text strong {
+  color: #0f172a;
   font-weight: 600;
 }
 
@@ -393,6 +423,25 @@
 .btn-danger:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(220, 53, 69, 0.3);
+}
+
+.btn-warning {
+  background: linear-gradient(135deg, #ffc107 0%, #e0a800 100%);
+  color: #212529;
+  border: 1px solid #ffc107;
+}
+
+.btn-warning:hover {
+  background: linear-gradient(135deg, #e0a800 0%, #d39e00 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(255, 193, 7, 0.3);
+}
+
+.leave-btn {
+  min-width: 100px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .btn-info {
