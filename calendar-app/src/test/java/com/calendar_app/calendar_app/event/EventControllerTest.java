@@ -1,5 +1,6 @@
 package com.calendar_app.calendar_app.event;
 
+import com.calendar_app.calendar_app.eventuser.EventUserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,9 @@ class EventControllerTest {
 
     @MockitoBean
     private EventRepository eventRepository;
+
+    @MockitoBean
+    private EventUserRepository eventUserRepository;
 
     private Event sampleEvent;
 
@@ -137,5 +141,35 @@ class EventControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(eventRepository).delete(1);
+    }
+
+    @Test
+    void testGenerateShareableLink() throws Exception {
+        when(eventRepository.findByEventId(1))
+            .thenReturn(Optional.of(sampleEvent));
+
+        mockMvc.perform(get("/api/events/1/share"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shareToken").exists())
+                .andExpect(jsonPath("$.shareableLink").exists())
+                .andExpect(jsonPath("$.eventId").value("1"));
+
+        verify(eventRepository).findByEventId(1);
+    }
+
+    @Test
+    void testGetEventByShareToken() throws Exception {
+        // Create a valid base64 encoded token for event ID 1
+        String eventData = "1:" + System.currentTimeMillis();
+        String shareToken = java.util.Base64.getEncoder().encodeToString(eventData.getBytes());
+        
+        when(eventRepository.findByEventId(1))
+            .thenReturn(Optional.of(sampleEvent));
+
+        mockMvc.perform(get("/api/events/shared/" + shareToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Test Event"));
+
+        verify(eventRepository).findByEventId(1);
     }
 }

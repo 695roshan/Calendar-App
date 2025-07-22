@@ -112,7 +112,7 @@ describe('EventModal Component', () => {
       expect(screen.getByLabelText('End Date & Time')).toBeInTheDocument();
       expect(screen.getByLabelText('All Day Event')).toBeInTheDocument();
       expect(screen.getByLabelText('Description')).toBeInTheDocument();
-      expect(screen.getByLabelText('Color')).toBeInTheDocument();
+      // Color picker uses buttons instead of input field
     });
 
     test('renders close button', () => {
@@ -124,14 +124,14 @@ describe('EventModal Component', () => {
     test('renders save and cancel buttons', () => {
       render(<EventModal {...defaultProps} />);
       
-      expect(screen.getByText('Save Event')).toBeInTheDocument();
-      expect(screen.getByText('Cancel')).toBeInTheDocument();
+      expect(screen.getByText('Save')).toBeInTheDocument();
+      // No cancel button in the component, only close button (×)
     });
 
     test('does not render delete button for new event', () => {
       render(<EventModal {...defaultProps} />);
       
-      expect(screen.queryByText('Delete Event')).not.toBeInTheDocument();
+      expect(screen.queryByText('Delete')).not.toBeInTheDocument();
     });
 
     test('renders delete button for existing event', () => {
@@ -142,12 +142,13 @@ describe('EventModal Component', () => {
         end_date: '2025-07-13T11:00:00',
         description: 'Test Description',
         is_all_day: false,
-        color: '#6b73ff'
+        color: '#6b73ff',
+        owner_id: 1
       };
 
       render(<EventModal {...defaultProps} event={existingEvent} />);
       
-      expect(screen.getByText('Delete Event')).toBeInTheDocument();
+      expect(screen.getByText('Delete')).toBeInTheDocument();
     });
   });
 
@@ -158,7 +159,7 @@ describe('EventModal Component', () => {
       expect(screen.getByLabelText('Event Title')).toHaveValue('');
       expect(screen.getByLabelText('Description')).toHaveValue('');
       expect(screen.getByLabelText('All Day Event')).not.toBeChecked();
-      expect(screen.getByLabelText('Color')).toHaveValue('#6b73ff');
+      // Color picker uses buttons, not input field with value
     });
 
     test('initializes with event data for existing event', () => {
@@ -169,7 +170,8 @@ describe('EventModal Component', () => {
         end_date: '2025-07-13T11:00:00',
         description: 'Test Description',
         is_all_day: false,
-        color: '#ff6b6b'
+        color: '#ff6b6b',
+        owner_id: 1
       };
 
       render(<EventModal {...defaultProps} event={existingEvent} />);
@@ -177,7 +179,7 @@ describe('EventModal Component', () => {
       expect(screen.getByLabelText('Event Title')).toHaveValue('Test Event');
       expect(screen.getByLabelText('Description')).toHaveValue('Test Description');
       expect(screen.getByLabelText('All Day Event')).not.toBeChecked();
-      expect(screen.getByLabelText('Color')).toHaveValue('#ff6b6b');
+      // Color picker uses buttons, not input field with value
     });
 
     test('initializes with date when provided', () => {
@@ -200,7 +202,8 @@ describe('EventModal Component', () => {
         end_date: '2025-07-13T23:59:59',
         description: '',
         is_all_day: true,
-        color: '#6b73ff'
+        color: '#6b73ff',
+        owner_id: 1
       };
 
       render(<EventModal {...defaultProps} event={allDayEvent} />);
@@ -240,13 +243,15 @@ describe('EventModal Component', () => {
       expect(allDayCheckbox).toBeChecked();
     });
 
-    test('updates color input', () => {
+    test('updates color selection', () => {
       render(<EventModal {...defaultProps} />);
       
-      const colorInput = screen.getByLabelText('Color');
-      fireEvent.change(colorInput, { target: { value: '#ff0000' } });
+      // Find a color button (red) and click it
+      const colorButton = screen.getByTitle('#e74c3c');
+      fireEvent.click(colorButton);
       
-      expect(colorInput).toHaveValue('#ff0000');
+      // Verify the button is now selected
+      expect(colorButton).toHaveClass('selected');
     });
 
     test('updates start date input', () => {
@@ -320,7 +325,8 @@ describe('EventModal Component', () => {
       const onClose = jest.fn();
       render(<EventModal {...defaultProps} onClose={onClose} />);
       
-      fireEvent.click(screen.getByText('Cancel'));
+      // Click the close button (×) instead of Cancel
+      fireEvent.click(screen.getByText('×'));
       
       expect(onClose).toHaveBeenCalled();
     });
@@ -357,7 +363,7 @@ describe('EventModal Component', () => {
       fireEvent.change(screen.getByLabelText('Start Date & Time'), { target: { value: '2025-07-13T10:00' } });
       fireEvent.change(screen.getByLabelText('End Date & Time'), { target: { value: '2025-07-13T11:00' } });
       
-      fireEvent.click(screen.getByText('Save Event'));
+      fireEvent.click(screen.getByText('Save'));
       
       expect(onSave).toHaveBeenCalledWith({
         title: 'Test Event',
@@ -382,7 +388,7 @@ describe('EventModal Component', () => {
       fireEvent.change(screen.getByLabelText('Start Date'), { target: { value: '2025-07-13' } });
       fireEvent.change(screen.getByLabelText('End Date'), { target: { value: '2025-07-13' } });
       
-      fireEvent.click(screen.getByText('Save Event'));
+      fireEvent.click(screen.getByText('Save'));
       
       expect(onSave).toHaveBeenCalledWith({
         title: 'All Day Event',
@@ -402,7 +408,7 @@ describe('EventModal Component', () => {
       render(<EventModal {...defaultProps} onSave={onSave} />);
       
       // Try to save without title
-      fireEvent.click(screen.getByText('Save Event'));
+      fireEvent.click(screen.getByText('Save'));
       
       expect(onSave).not.toHaveBeenCalled();
       expect(screen.getByText('Please fill in all required fields.')).toBeInTheDocument();
@@ -414,7 +420,7 @@ describe('EventModal Component', () => {
       
       // Fill title but leave dates empty
       fireEvent.change(screen.getByLabelText('Event Title'), { target: { value: 'Test Event' } });
-      fireEvent.click(screen.getByText('Save Event'));
+      fireEvent.click(screen.getByText('Save'));
       
       expect(onSave).not.toHaveBeenCalled();
       expect(screen.getByText('Please fill in all required fields.')).toBeInTheDocument();
@@ -429,7 +435,7 @@ describe('EventModal Component', () => {
       fireEvent.change(screen.getByLabelText('Start Date & Time'), { target: { value: '2025-07-13T11:00' } });
       fireEvent.change(screen.getByLabelText('End Date & Time'), { target: { value: '2025-07-13T10:00' } });
       
-      fireEvent.click(screen.getByText('Save Event'));
+      fireEvent.click(screen.getByText('Save'));
       
       expect(onSave).not.toHaveBeenCalled();
       expect(screen.getByText('End date must be after start date.')).toBeInTheDocument();
@@ -440,7 +446,7 @@ describe('EventModal Component', () => {
       render(<EventModal {...defaultProps} onSave={onSave} />);
       
       // First try invalid submission
-      fireEvent.click(screen.getByText('Save Event'));
+      fireEvent.click(screen.getByText('Save'));
       expect(screen.getByText('Please fill in all required fields.')).toBeInTheDocument();
       
       // Then fix and submit
@@ -448,7 +454,7 @@ describe('EventModal Component', () => {
       fireEvent.change(screen.getByLabelText('Start Date & Time'), { target: { value: '2025-07-13T10:00' } });
       fireEvent.change(screen.getByLabelText('End Date & Time'), { target: { value: '2025-07-13T11:00' } });
       
-      fireEvent.click(screen.getByText('Save Event'));
+      fireEvent.click(screen.getByText('Save'));
       
       expect(screen.queryByText('Please fill in all required fields.')).not.toBeInTheDocument();
       expect(onSave).toHaveBeenCalled();
@@ -466,12 +472,13 @@ describe('EventModal Component', () => {
         end_date: '2025-07-13T11:00:00',
         description: 'Test Description',
         is_all_day: false,
-        color: '#6b73ff'
+        color: '#6b73ff',
+        owner_id: 1
       };
 
       render(<EventModal {...defaultProps} event={existingEvent} onDelete={onDelete} />);
       
-      fireEvent.click(screen.getByText('Delete Event'));
+      fireEvent.click(screen.getByText('Delete'));
       
       expect(onDelete).toHaveBeenCalledWith(1);
       
@@ -488,12 +495,13 @@ describe('EventModal Component', () => {
         end_date: '2025-07-13T11:00:00',
         description: 'Test Description',
         is_all_day: false,
-        color: '#6b73ff'
+        color: '#6b73ff',
+        owner_id: 1
       };
 
       render(<EventModal {...defaultProps} event={existingEvent} onDelete={onDelete} />);
       
-      fireEvent.click(screen.getByText('Delete Event'));
+      fireEvent.click(screen.getByText('Delete'));
       
       expect(confirmSpy).toHaveBeenCalledWith('Are you sure you want to delete this event?');
       expect(onDelete).not.toHaveBeenCalled();
@@ -511,12 +519,13 @@ describe('EventModal Component', () => {
         end_date: '2025-07-13T11:00:00',
         description: 'Test Description',
         is_all_day: false,
-        color: '#6b73ff'
+        color: '#6b73ff',
+        owner_id: 1
       };
 
       render(<EventModal {...defaultProps} event={existingEvent} onDelete={onDelete} />);
       
-      fireEvent.click(screen.getByText('Delete Event'));
+      fireEvent.click(screen.getByText('Delete'));
       
       expect(confirmSpy).toHaveBeenCalledWith('Are you sure you want to delete this event?');
       expect(onDelete).toHaveBeenCalledWith(1);

@@ -14,26 +14,11 @@
 .calendar-top-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   margin-bottom: 20px;
   padding-bottom: 15px;
   border-bottom: 1px solid #e0e6ed;
-}
-
-.back-btn {
-  background: #f8f9fa;
-  border: 1px solid #dee2e6;
-  color: #495057;
-  padding: 8px 16px;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 14px;
-  transition: all 0.2s ease;
-}
-
-.back-btn:hover {
-  background: #e9ecef;
-  border-color: #adb5bd;
+  position: relative;
 }
 
 .calendar-top-header h1 {
@@ -41,12 +26,26 @@
   font-size: 24px;
   font-weight: 400;
   margin: 0;
+  text-align: center;
 }
 
 .header-controls {
+  position: absolute;
+  right: 0;
   display: flex;
   align-items: center;
   gap: 1rem;
+}
+
+.timezone-display {
+  font-size: 0.875rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+  color: #1976d2;
+  border: 1px solid #90caf9;
+  font-weight: 500;
+  cursor: help;
 }
 
 .notification-warning,
@@ -86,6 +85,15 @@
   display: flex;
   align-items: center;
   gap: 20px;
+  position: relative;
+  min-width: 300px;
+}
+
+.calendar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 20px;
 }
 
 .nav-btn {
@@ -101,6 +109,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  position: absolute;
+}
+
+.nav-btn:first-child {
+  left: 0;
+}
+
+.nav-btn:last-child {
+  right: 0;
 }
 
 .nav-btn:hover {
@@ -113,14 +130,9 @@
   font-size: 2rem;
   font-weight: 600;
   margin: 0;
-  min-width: 200px;
   text-align: center;
-}
-
-.calendar-actions {
-  display: flex;
-  align-items: center;
-  gap: 20px;
+  flex: 1;
+  padding: 0 60px;
 }
 
 .view-switcher {
@@ -278,6 +290,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  position: relative;
 }
 
 .month-event-item:hover {
@@ -305,33 +318,12 @@
   font-weight: bold;
 }
 
-/* Shared Events Styling */
-.shared-event {
-  border-right: 3px solid rgba(255, 255, 255, 0.9) !important;
-  position: relative;
-}
-
-.shared-event::after {
-  content: '👥';
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  font-size: 0.6em;
-  opacity: 0.8;
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: 50%;
-  width: 12px;
-  height: 12px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 8px;
-}
-
 .shared-indicator {
   font-size: 0.8em;
-  margin-right: 4px;
+  margin-left: 4px;
   opacity: 0.9;
+  color: #1976d2;
+  font-weight: bold;
 }
 
 .month-event-item.repeated-event {
@@ -561,6 +553,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  position: relative;
 }
 
 .week-event-item:hover {
@@ -578,6 +571,7 @@
   cursor: pointer;
   margin-bottom: 2px;
   transition: all 0.2s ease;
+  position: relative;
 }
 
 .week-all-day-event:hover {
@@ -684,6 +678,7 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.2);
   overflow: hidden;
+  position: relative;
 }
 
 .event-item:hover {
@@ -778,6 +773,7 @@
   min-height: 20px;
   display: flex;
   align-items: center;
+  position: relative;
 }
 
 .week-all-day-event:hover {
@@ -843,6 +839,16 @@
     padding: 20px;
   }
   
+  .calendar-top-header {
+    flex-direction: column;
+    gap: 10px;
+  }
+  
+  .header-controls {
+    position: static;
+    justify-content: center;
+  }
+  
   .calendar-header {
     flex-direction: column;
     gap: 15px;
@@ -850,6 +856,17 @@
   
   .calendar-navigation {
     order: 2;
+    min-width: auto;
+    width: 100%;
+    justify-content: center;
+  }
+  
+  .nav-btn:first-child {
+    position: static;
+  }
+  
+  .nav-btn:last-child {
+    position: static;
   }
   
   .calendar-actions {

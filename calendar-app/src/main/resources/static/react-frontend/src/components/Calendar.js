@@ -10,7 +10,6 @@ import './Calendar.css';
 const Calendar = () => {
   const { user } = useAuth();
   const userTimezone = user?.preferred_timezone || 'UTC';
-  const [events, setEvents] = useState([]);
   const [view, setView] = useState('month'); // 'day', 'week', 'month'
   const [currentDate, setCurrentDate] = useState(new Date());
   const [loading, setLoading] = useState(true);
@@ -20,7 +19,6 @@ const Calendar = () => {
   const [selectedDate, setSelectedDate] = useState(null);
   const [notificationPermission, setNotificationPermission] = useState('default');
   const [notifiedEvents, setNotifiedEvents] = useState(new Set());
-  const [sharedEvents, setSharedEvents] = useState([]);
   const [allEvents, setAllEvents] = useState([]);  // All events (owned + shared)
 
   // Generate repeated event instances for a given date range
@@ -196,7 +194,7 @@ const Calendar = () => {
         if (eventStartInUserTz >= nowInUserTz && eventStartInUserTz <= in15MinutesInUserTz) {
           const timeUntilEvent = Math.ceil((eventStartInUserTz - nowInUserTz) / (1000 * 60)); // minutes
           
-          const eventTitle = event.isShared ? `${event.title} (Shared)` : event.title;
+          const eventTitle = event.title;
           
           const notification = new Notification(`Upcoming Event: ${eventTitle}`, {
             body: `Starting in ${timeUntilEvent} minute${timeUntilEvent !== 1 ? 's' : ''}${event.location ? ` at ${event.location}` : ''}`,
@@ -288,14 +286,42 @@ const Calendar = () => {
         }
       }
       
-      // Combine owned and shared events
-      const combinedEvents = [
-        ...ownedEvents.map(event => ({ ...event, isOwned: true, canEdit: true })),
-        ...sharedEventsData
-      ];
+      // Check which owned events have collaborators (are shared)
+      const ownedEventCollaborators = new Map();
+      for (const event of ownedEvents) {
+        try {
+          const collaborators = await eventUserService.getEventCollaborators(event.event_id);
+          // Only mark as shared if there are actual collaborators (not just the owner)
+          ownedEventCollaborators.set(event.event_id, collaborators.length > 1);
+        } catch (error) {
+          console.warn(`Could not fetch collaborators for event ${event.event_id}:`, error);
+          ownedEventCollaborators.set(event.event_id, false);
+        }
+      }
       
-      setEvents(ownedEvents); // Keep original events for generating repeated instances
-      setSharedEvents(sharedEventsData);
+      // Combine owned and shared events, avoiding duplicates
+      const eventMap = new Map();
+      
+      // Add owned events first
+      ownedEvents.forEach(event => {
+        const hasCollaborators = ownedEventCollaborators.get(event.event_id) || false;
+        eventMap.set(event.event_id, { 
+          ...event, 
+          isOwned: true, 
+          canEdit: true,
+          isShared: hasCollaborators // Mark as shared if it has collaborators
+        });
+      });
+      
+      // Add shared events, but don't overwrite owned events
+      sharedEventsData.forEach(event => {
+        if (!eventMap.has(event.event_id)) {
+          eventMap.set(event.event_id, event);
+        }
+      });
+      
+      const combinedEvents = Array.from(eventMap.values());
+      
       setAllEvents(combinedEvents);
     } catch (error) {
       console.error('Error fetching events:', error);
@@ -329,20 +355,15 @@ const Calendar = () => {
     setShowEventModal(true);
   };
 
-  const handleEventClick = (event, action = 'edit') => {
+  const handleEventClick = (event) => {
     // If it's a repeated instance, find the original event
     const originalEvent = event.isRepeatedInstance 
       ? allEvents.find(e => e.event_id === event.originalEventId)
       : event;
     
-    if (action === 'share') {
-      setSelectedEvent(originalEvent || event);
-      setShowSharingModal(true);
-    } else {
-      setSelectedEvent(originalEvent || event);
-      setSelectedDate(null);
-      setShowEventModal(true);
-    }
+    setSelectedEvent(originalEvent || event);
+    setSelectedDate(null);
+    setShowEventModal(true);
   };
 
   const handleEventSave = async (eventData) => {
@@ -543,22 +564,16 @@ const Calendar = () => {
                     key={event.event_id} 
                     className={`event-item all-day-event ${event.isRepeatedInstance ? 'repeated-event' : ''} ${event.isShared ? 'shared-event' : ''}`}
                     style={{ backgroundColor: event.color || '#6b73ff' }}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      if (event.isOwned || event.canEdit) {
-                        handleEventClick(event, 'share');
-                      }
-                    }}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleEventClick(event);
                     }}
-                    title={`${event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}${event.isShared ? ' (Shared)' : ''} - Right-click to share`}
+                    title={`${event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}${event.isShared ? ' (Shared)' : ''}`}
                   >
                     <div className="event-title">
-                      {event.isShared && <span className="shared-indicator">👥</span>}
                       {event.title}
                       {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
+                      {event.isShared && <span className="shared-indicator">👥</span>}
                     </div>
                   </div>
                 ))}
@@ -615,22 +630,16 @@ const Calendar = () => {
                             zIndex: 10,
                             marginRight: '2px'
                           }}
-                          onContextMenu={(e) => {
-                            e.preventDefault();
-                            if (event.isOwned || event.canEdit) {
-                              handleEventClick(event, 'share');
-                            }
-                          }}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleEventClick(event);
                           }}
-                          title={`${event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}${event.isShared ? ' (Shared)' : ''} - Right-click to share`}
+                          title={`${event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}${event.isShared ? ' (Shared)' : ''}`}
                         >
                           <div className="event-title">
-                            {event.isShared && <span className="shared-indicator">👥</span>}
                             {event.title}
                             {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
+                            {event.isShared && <span className="shared-indicator">👥</span>}
                           </div>
                           <div className="event-time">
                             {(() => {
@@ -767,22 +776,16 @@ const Calendar = () => {
                       key={event.event_id} 
                       className={`week-all-day-event ${event.isRepeatedInstance ? 'repeated-event' : ''} ${event.isShared ? 'shared-event' : ''}`}
                       style={{ backgroundColor: event.color || '#6b73ff' }}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        if (event.isOwned || event.canEdit) {
-                          handleEventClick(event, 'share');
-                        }
-                      }}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleEventClick(event);
                       }}
-                      title={`${event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}${event.isShared ? ' (Shared)' : ''} - Right-click to share`}
+                      title={`${event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}${event.isShared ? ' (Shared)' : ''}`}
                     >
                       <div className="event-title">
-                        {event.isShared && <span className="shared-indicator">👥</span>}
                         {event.title}
                         {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
+                        {event.isShared && <span className="shared-indicator">👥</span>}
                       </div>
                     </div>
                   ))}
@@ -851,7 +854,7 @@ const Calendar = () => {
                         return (
                           <div 
                             key={event.event_id} 
-                            className={`week-event-item ${event.isRepeatedInstance ? 'repeated-event' : ''} ${event.isShared ? 'shared-event' : ''}`}
+                            className={`week-event-item ${event.isRepeatedInstance ? 'repeated-event' : ''}`}
                             style={{ 
                               backgroundColor: event.color || '#6b73ff',
                               top: `${topOffset}%`,
@@ -862,22 +865,16 @@ const Calendar = () => {
                               zIndex: 10,
                               marginRight: '1px'
                             }}
-                            onContextMenu={(e) => {
-                              e.preventDefault();
-                              if (event.isOwned || event.canEdit) {
-                                handleEventClick(event, 'share');
-                              }
-                            }}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleEventClick(event);
                             }}
-                            title={`${event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}${event.isShared ? ' (Shared)' : ''} - Right-click to share`}
+                            title={`${event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}${event.isShared ? ' (Shared)' : ''}`}
                           >
                             <div className="event-title">
-                              {event.isShared && <span className="shared-indicator">👥</span>}
                               {event.title}
                               {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
+                              {event.isShared && <span className="shared-indicator">👥</span>}
                             </div>
                             <div className="event-time">
                               {(() => {
@@ -983,23 +980,17 @@ const Calendar = () => {
                       {dayEvents.slice(0, 3).map((event, index) => (
                         <div 
                           key={`${event.event_id}-${event.start_date}-${index}`}
-                          className={`month-event-item ${event.isRepeatedInstance ? 'repeated-event' : ''} ${event.isShared ? 'shared-event' : ''}`}
+                          className={`month-event-item ${event.isRepeatedInstance ? 'repeated-event' : ''}`}
                           style={{ backgroundColor: event.color || '#6b73ff' }}
-                          onContextMenu={(e) => {
-                            e.preventDefault();
-                            if (event.isOwned || event.canEdit) {
-                              handleEventClick(event, 'share');
-                            }
-                          }}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleEventClick(event);
                           }}
-                          title={`${event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}${event.isShared ? ' (Shared)' : ''} - Right-click to share`}
+                          title={`${event.isRepeatedInstance ? `${event.title} (Recurring)` : event.title}${event.isShared ? ' (Shared)' : ''}`}
                         >
-                          {event.isShared && <span className="shared-indicator">👥</span>}
                           {event.title}
                           {event.isRepeatedInstance && <span className="repeat-indicator">↻</span>}
+                          {event.isShared && <span className="shared-indicator">👥</span>}
                         </div>
                       ))}
                       {dayEvents.length > 3 && (
@@ -1055,6 +1046,9 @@ const Calendar = () => {
               🔔 Notifications enabled
             </div>
           )}
+          <div className="timezone-display" title={`Current timezone: ${userTimezone}`}>
+            🌍 {userTimezone}
+          </div>
           <UserProfileDropdown />
         </div>
       </div>

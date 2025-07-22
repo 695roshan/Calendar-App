@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { eventService, eventUserService, authService } from '../services/api';
 import './EventSharingModal.css';
@@ -7,33 +7,25 @@ const EventSharingModal = ({ event, onClose, onCollaboratorsUpdated }) => {
   const { user } = useAuth();
   const [shareLink, setShareLink] = useState('');
   const [collaborators, setCollaborators] = useState([]);
+  const [pendingPermissionChanges, setPendingPermissionChanges] = useState({}); // Track pending changes
   const [inviteEmail, setInviteEmail] = useState('');
   const [invitePermission, setInvitePermission] = useState('view');
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false); // Track saving state
   const [error, setError] = useState('');
-  const [shareToken, setShareToken] = useState('');
   const [allUsers, setAllUsers] = useState([]);
 
-  useEffect(() => {
-    if (event) {
-      generateShareLink();
-      loadCollaborators();
-      loadAllUsers();
-    }
-  }, [event]);
-
-  const generateShareLink = async () => {
+  const generateShareLink = useCallback(async () => {
     try {
       const response = await eventService.generateShareableLink(event.event_id);
-      setShareToken(response.shareToken);
       setShareLink(`${window.location.origin}${response.shareableLink}`);
     } catch (error) {
       console.error('Error generating share link:', error);
       setError('Failed to generate share link');
     }
-  };
+  }, [event]);
 
-  const loadCollaborators = async () => {
+  const loadCollaborators = useCallback(async () => {
     try {
       const eventCollaborators = await eventUserService.getEventCollaborators(event.event_id);
       
@@ -65,9 +57,9 @@ const EventSharingModal = ({ event, onClose, onCollaboratorsUpdated }) => {
       console.error('Error loading collaborators:', error);
       setError('Failed to load collaborators');
     }
-  };
+  }, [event]);
 
-  const loadAllUsers = async () => {
+  const loadAllUsers = useCallback(async () => {
     try {
       // Get all users to allow selection for invitation
       const response = await fetch('/api/users');
@@ -76,7 +68,15 @@ const EventSharingModal = ({ event, onClose, onCollaboratorsUpdated }) => {
     } catch (error) {
       console.error('Error loading users:', error);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (event) {
+      generateShareLink();
+      loadCollaborators();
+      loadAllUsers();
+    }
+  }, [event, generateShareLink, loadCollaborators, loadAllUsers]);
 
   const handleInviteUser = async () => {
     if (!inviteEmail.trim()) {
@@ -128,17 +128,47 @@ const EventSharingModal = ({ event, onClose, onCollaboratorsUpdated }) => {
     setLoading(false);
   };
 
-  const handleUpdatePermission = async (userId, canEdit) => {
+  const handleUpdatePermission = (userId, canEdit) => {
+    // Just track the change locally, don't save to database yet
+    setPendingPermissionChanges(prev => ({
+      ...prev,
+      [userId]: canEdit
+    }));
+    
+    // Update local collaborators state for immediate UI feedback
+    setCollaborators(prev => prev.map(collab => 
+      collab.user_id === userId 
+        ? { ...collab, can_edit: canEdit }
+        : collab
+    ));
+  };
+
+  const handleSaveChanges = async () => {
+    if (Object.keys(pendingPermissionChanges).length === 0) {
+      onClose();
+      return;
+    }
+
+    setSaving(true);
     try {
-      await eventUserService.updateCollaboratorPermissions(event.event_id, userId, canEdit);
-      await loadCollaborators();
+      // Apply all pending permission changes
+      for (const [userId, canEdit] of Object.entries(pendingPermissionChanges)) {
+        await eventUserService.updateCollaboratorPermissions(event.event_id, parseInt(userId), canEdit);
+      }
+      
+      // Clear pending changes
+      setPendingPermissionChanges({});
       
       if (onCollaboratorsUpdated) {
         onCollaboratorsUpdated();
       }
+      
+      onClose();
     } catch (error) {
-      console.error('Error updating permissions:', error);
-      setError('Failed to update permissions');
+      console.error('Error saving permission changes:', error);
+      setError('Failed to save permission changes');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -309,9 +339,20 @@ const EventSharingModal = ({ event, onClose, onCollaboratorsUpdated }) => {
         </div>
 
         <div className="modal-footer">
-          <button onClick={onClose} className="btn btn-secondary">
-            Done
-          </button>
+          <div className="footer-actions">
+            {Object.keys(pendingPermissionChanges).length > 0 && (
+              <div className="pending-changes-indicator">
+                <small>You have unsaved permission changes</small>
+              </div>
+            )}
+            <button 
+              onClick={handleSaveChanges} 
+              className="btn btn-primary done-btn"
+              disabled={saving}
+            >
+              {saving ? 'Saving...' : 'Done'}
+            </button>
+          </div>
         </div>
       </div>
     </div>

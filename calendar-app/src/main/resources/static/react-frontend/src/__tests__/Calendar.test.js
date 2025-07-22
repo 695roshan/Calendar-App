@@ -32,10 +32,23 @@ jest.mock('../components/EventModal', () => {
   };
 });
 
+// Mock EventSharingModal component
+jest.mock('../components/EventSharingModal', () => {
+  return function EventSharingModal({ onClose, event, onShare }) {
+    return (
+      <div data-testid="event-sharing-modal">
+        <button onClick={onClose} data-testid="close-sharing-modal">Close</button>
+        <button onClick={() => onShare && onShare(event, 'test@example.com')} data-testid="share-event">Share</button>
+      </div>
+    );
+  };
+});
+
 const mockUser = {
   id: 1,
   email: 'test@example.com',
-  username: 'testuser'
+  username: 'testuser',
+  preferred_timezone: 'UTC'
 };
 
 const mockEvents = [
@@ -46,7 +59,8 @@ const mockEvents = [
     end_date: '2025-07-21T11:00:00',
     owner_id: 1,
     is_all_day: false,
-    color: '#6b73ff'
+    color: '#6b73ff',
+    isShared: false
   },
   {
     event_id: 2,
@@ -55,7 +69,8 @@ const mockEvents = [
     end_date: '2025-07-21T23:59:59',
     owner_id: 1,
     is_all_day: true,
-    color: '#ff6b6b'
+    color: '#ff6b6b',
+    isShared: false
   },
   {
     event_id: 3,
@@ -64,7 +79,8 @@ const mockEvents = [
     end_date: '2025-07-21T15:00:00',
     owner_id: 2,
     is_all_day: false,
-    color: '#4ecdc4'
+    color: '#4ecdc4',
+    isShared: true
   }
 ];
 
@@ -90,6 +106,13 @@ describe('Calendar Component', () => {
       updateEvent: jest.fn().mockResolvedValue({}),
       deleteEvent: jest.fn().mockResolvedValue({}),
       getLastEventId: jest.fn().mockResolvedValue(3)
+    };
+    
+    mockApi.eventUserService = {
+      getUserEvents: jest.fn().mockResolvedValue([]),
+      getEventCollaborators: jest.fn().mockResolvedValue([]),
+      shareEvent: jest.fn().mockResolvedValue({}),
+      removeEventShare: jest.fn().mockResolvedValue({})
     };
   });
 

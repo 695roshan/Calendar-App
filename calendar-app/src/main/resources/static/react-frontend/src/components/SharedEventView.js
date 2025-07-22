@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { eventService, eventUserService } from '../services/api';
@@ -17,19 +17,7 @@ const SharedEventView = () => {
   const [hasJoined, setHasJoined] = useState(false);
   const [joinError, setJoinError] = useState('');
 
-  useEffect(() => {
-    if (shareToken) {
-      loadSharedEvent();
-    }
-  }, [shareToken]);
-
-  useEffect(() => {
-    if (event && user) {
-      checkIfUserIsCollaborator();
-    }
-  }, [event, user]);
-
-  const loadSharedEvent = async () => {
+  const loadSharedEvent = useCallback(async () => {
     try {
       const sharedEvent = await eventService.getEventByShareToken(shareToken);
       setEvent(sharedEvent);
@@ -39,9 +27,9 @@ const SharedEventView = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [shareToken]);
 
-  const checkIfUserIsCollaborator = async () => {
+  const checkIfUserIsCollaborator = useCallback(async () => {
     if (!user || !event) return;
     
     try {
@@ -52,7 +40,19 @@ const SharedEventView = () => {
     } catch (error) {
       console.error('Error checking collaborator status:', error);
     }
-  };
+  }, [user, event]);
+
+  useEffect(() => {
+    if (shareToken) {
+      loadSharedEvent();
+    }
+  }, [shareToken, loadSharedEvent]);
+
+  useEffect(() => {
+    if (event && user) {
+      checkIfUserIsCollaborator();
+    }
+  }, [event, user, checkIfUserIsCollaborator]);
 
   const handleJoinEvent = async () => {
     if (!user || !event) {

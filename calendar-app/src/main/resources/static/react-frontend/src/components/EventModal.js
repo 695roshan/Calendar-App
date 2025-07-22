@@ -292,14 +292,23 @@ const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
       <div className="event-modal" onClick={(e) => e.stopPropagation()} data-testid="modal-content" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div className="modal-header">
           <div className="header-content">
-            <h3 id="modal-title">{event ? 'Edit Event' : 'Event Details'}</h3>
-            {isViewOnly && (
-              <div className="shared-event-indicator">
-                <span className="shared-badge">👁️ Shared Event (View Only)</span>
-              </div>
-            )}
+            <h3 id="modal-title">
+              {event ? 'Edit Event' : 'Event Details'}
+              {isViewOnly && (
+                <span className="shared-event-indicator">
+                  <span className="shared-badge">View Only</span>
+                </span>
+              )}
+            </h3>
           </div>
-          <button className="close-btn" onClick={onClose}>×</button>
+          <div className="header-actions">
+            {isShared && (
+              <span className="shared-icon" title="This is a shared event">
+                👥
+              </span>
+            )}
+            <button className="close-btn" onClick={onClose}>×</button>
+          </div>
         </div>
         
         <form onSubmit={handleSubmit} className="event-form">
@@ -353,8 +362,8 @@ const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
             </div>
           </div>
           
-          <div className="form-group">
-            <label className="form-label">
+          <div className="form-group compact-checkbox">
+            <label className="form-label checkbox-label">
               <input
                 id="all-day-event"
                 type="checkbox"
@@ -418,42 +427,37 @@ const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
             </div>
           </div>
           
-          <div className="form-group">
-            <label className="form-label">Location</label>
-            <input
-              type="text"
-              name="location"
-              value={formData.location}
-              onChange={handleInputChange}
-              className={`form-input ${isViewOnly ? 'readonly' : ''}`}
-              placeholder="Event location (optional)"
-              readOnly={isViewOnly}
-            />
+          <div className="form-group location-group">
+            <div className="location-header">
+              <label className="form-label">Location</label>
+              <input
+                type="text"
+                name="location"
+                value={formData.location}
+                onChange={handleInputChange}
+                className={`form-input location-input ${isViewOnly ? 'readonly' : ''}`}
+                placeholder="Event location (optional)"
+                readOnly={isViewOnly}
+              />
+            </div>
           </div>
           
-          <div className="form-group">
-            <label htmlFor="event-color" className="form-label">Color</label>
-            <input
-              id="event-color"
-              type="color"
-              name="color"
-              value={formData.color}
-              onChange={handleInputChange}
-              className={`form-input ${isViewOnly ? 'readonly' : ''}`}
-              disabled={isViewOnly}
-            />
-            <div className="color-picker">
-              {colorOptions.map(color => (
-                <button
-                  key={color}
-                  type="button"
-                  className={`color-option ${formData.color === color ? 'selected' : ''} ${isViewOnly ? 'disabled' : ''}`}
-                  style={{ backgroundColor: color }}
-                  onClick={() => !isViewOnly && setFormData(prev => ({ ...prev, color }))}
-                  title={color}
-                  disabled={isViewOnly}
-                />
-              ))}
+          <div className="form-group color-group">
+            <div className="color-header">
+              <label htmlFor="event-color" className="form-label">Color</label>
+              <div className="color-picker">
+                {colorOptions.map(color => (
+                  <button
+                    key={color}
+                    type="button"
+                    className={`color-option ${formData.color === color ? 'selected' : ''} ${isViewOnly ? 'disabled' : ''}`}
+                    style={{ backgroundColor: color }}
+                    onClick={() => !isViewOnly && setFormData(prev => ({ ...prev, color }))}
+                    title={color}
+                    disabled={isViewOnly}
+                  />
+                ))}
+              </div>
             </div>
           </div>
           
@@ -476,50 +480,41 @@ const EventModal = ({ event, date, onSave, onDelete, onClose, onShare }) => {
           
           <div className="modal-footer">
             <div className="footer-left">
+              {/* Share button for existing events that are owned */}
               {event && isOwner && (
                 <button
                   type="button"
                   className="btn btn-info share-btn"
                   onClick={() => onShare && onShare(event)}
                 >
-                  📤 Share
+                  Share
                 </button>
               )}
               
               {event && isOwner && (
                 <button
                   type="button"
-                  className="btn btn-danger"
+                  className="btn btn-danger delete-btn"
                   onClick={handleDelete}
                 >
-                  Delete Event
+                  Delete
                 </button>
               )}
-              
-              {isViewOnly && (
-                <div className="view-only-info">
-                  <span className="permission-badge view-only">👁️ View Only</span>
-                  <small>You can only view this shared event</small>
-                </div>
+            </div>
+            
+            <div className="footer-center">
+              {!isViewOnly && (
+                <button
+                  type="submit"
+                  className="btn btn-primary save-btn"
+                >
+                  {event ? 'Update' : 'Save'}
+                </button>
               )}
             </div>
             
             <div className="footer-right">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={onClose}
-              >
-                {isViewOnly ? 'Close' : 'Cancel'}
-              </button>
-              {!isViewOnly && (
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                >
-                  {event ? 'Update Event' : 'Save Event'}
-                </button>
-              )}
+              {/* Empty space for balance */}
             </div>
           </div>
         </form>

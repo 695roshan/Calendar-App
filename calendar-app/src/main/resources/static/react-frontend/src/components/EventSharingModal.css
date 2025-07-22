@@ -35,19 +35,20 @@
   font-size: 24px;
   color: #6b7280;
   cursor: pointer;
-  padding: 4px;
-  border-radius: 6px;
+  padding: 6px;
+  border-radius: 8px;
   transition: all 0.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
 }
 
 .close-btn:hover {
   background-color: #f3f4f6;
   color: #374151;
+  transform: scale(1.1);
 }
 
 .modal-content {
@@ -56,12 +57,34 @@
 }
 
 .modal-footer {
-  padding: 24px;
+  padding: 20px 24px 24px;
   border-top: 1px solid #e5e7eb;
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
   margin-top: 24px;
+}
+
+.footer-actions {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  position: relative;
+  width: 100%;
+}
+
+.pending-changes-indicator {
+  color: #f59e0b;
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  position: absolute;
+  left: 0;
+}
+
+.done-btn {
+  min-width: 100px;
 }
 
 /* Share Section */
@@ -152,17 +175,30 @@
 }
 
 .permission-select {
-  padding: 10px 14px;
+  padding: 8px 12px;
   border: 1px solid #d1d5db;
   border-radius: 6px;
   font-size: 0.875rem;
   background: white;
   cursor: pointer;
+  min-width: 100px;
+  transition: all 0.2s ease;
+}
+
+.permission-select:hover {
+  border-color: #9ca3af;
+}
+
+.permission-select:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
 }
 
 .permission-select.small {
   padding: 6px 10px;
   font-size: 0.8rem;
+  min-width: 90px;
 }
 
 .invite-button {
@@ -196,12 +232,58 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px;
+  padding: 16px 20px;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  margin-bottom: 8px;
-  background: white;
+  border-radius: 12px;
+  background: #fafafa;
+  margin-bottom: 12px;
   transition: all 0.2s ease;
+  min-height: 70px;
+}
+
+.collaborator-item:hover {
+  background: #f3f4f6;
+  border-color: #d1d5db;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.collaborator-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  gap: 16px;
+}
+
+.collaborator-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0; /* Allow text to truncate if needed */
+}
+
+.collaborator-name {
+  font-weight: 600;
+  color: #111827;
+  font-size: 1rem;
+}
+
+.collaborator-username {
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+.collaborator-timezone {
+  color: #9ca3af;
+  font-size: 0.75rem;
+}
+
+.collaborator-role {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
 }
 
 .collaborator-item:hover {
@@ -242,6 +324,9 @@
 .collaborator-role {
   display: flex;
   align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+  min-width: fit-content;
 }
 
 .owner-badge {
@@ -283,13 +368,18 @@
   border: none;
   border-radius: 6px;
   font-size: 0.75rem;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.2s ease;
   margin-left: 12px;
+  min-width: 70px;
+  white-space: nowrap;
 }
 
 .remove-button:hover {
   background: #dc2626;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(239, 68, 68, 0.3);
 }
 
 .no-collaborators {
@@ -387,11 +477,45 @@
     padding: 16px;
   }
   
+  .footer-actions {
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    position: static;
+  }
+  
+  .pending-changes-indicator {
+    order: -1; /* Put message above button on mobile */
+    text-align: center;
+    position: static;
+    left: auto;
+  }
+  
   .share-link-container {
     flex-direction: column;
   }
   
   .share-link-input {
     margin-bottom: 8px;
+  }
+  
+  .collaborator-item {
+    padding: 12px 16px;
+    min-height: auto;
+  }
+  
+  .collaborator-info {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  
+  .collaborator-role {
+    width: 100%;
+    justify-content: space-between;
+  }
+  
+  .remove-button {
+    margin-left: 0;
   }
 }

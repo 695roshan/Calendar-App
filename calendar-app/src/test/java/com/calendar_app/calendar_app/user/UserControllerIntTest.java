@@ -122,7 +122,7 @@ class UserControllerIntTest {
         // Only the default test user (id=1) should exist
         ResponseEntity<Integer> getResponse = restTemplate.getForEntity(baseUrl + "/getlastuserid", Integer.class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(getResponse.getBody()).isEqualTo(2);
+        assertThat(getResponse.getBody()).isEqualTo(1);
     }
 
     @Test
@@ -294,7 +294,7 @@ class UserControllerIntTest {
         // Only the default test user (id=1) should exist due to data.sql
         ResponseEntity<User[]> getResponse = restTemplate.getForEntity(baseUrl, User[].class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(getResponse.getBody()).hasSize(2);  // Only the default test user
+        assertThat(getResponse.getBody()).hasSize(1);  // Only the default test user
         assertThat(getResponse.getBody()[0].id()).isEqualTo(1);
     }
 

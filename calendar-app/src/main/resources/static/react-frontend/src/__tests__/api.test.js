@@ -1,6 +1,6 @@
 import axios from 'axios';
 import MockAdapter from 'axios-mock-adapter';
-import { authService, eventService, timezoneService } from '../services/api';
+import { authService, eventService, eventUserService, timezoneService } from '../services/api';
 import api from '../services/api';
 
 const mock = new MockAdapter(api); 
@@ -487,5 +487,451 @@ describe('Timezone Service', () => {
     expect(timezones).toContain('PST');
     expect(timezones).toContain('GMT');
     expect(timezones.length).toBe(10);
+  });
+
+  test('getDetailedTimezones should return detailed timezone list', () => {
+    const detailedTimezones = timezoneService.getDetailedTimezones();
+    expect(Array.isArray(detailedTimezones)).toBe(true);
+    expect(detailedTimezones.length).toBeGreaterThan(0);
+    
+    // Check structure of timezone objects
+    const firstTimezone = detailedTimezones[0];
+    expect(firstTimezone).toHaveProperty('value');
+    expect(firstTimezone).toHaveProperty('label');
+    
+    // Check for specific timezones
+    const utcTimezone = detailedTimezones.find(tz => tz.value === 'UTC');
+    expect(utcTimezone).toBeDefined();
+    expect(utcTimezone.label).toBe('UTC (Coordinated Universal Time)');
+    
+    const nyTimezone = detailedTimezones.find(tz => tz.value === 'America/New_York');
+    expect(nyTimezone).toBeDefined();
+    expect(nyTimezone.label).toBe('Eastern Time (US & Canada)');
+  });
+});
+
+describe('Event User Service', () => {
+  afterEach(() => {
+    mock.reset();
+  });
+
+  describe('getEventCollaborators', () => {
+    test('should fetch event collaborators successfully', async () => {
+      const eventId = 123;
+      const mockCollaborators = [
+        { event_id: 123, user_id: 1, can_edit: true },
+        { event_id: 123, user_id: 2, can_edit: false }
+      ];
+
+      mock.onGet(`/eventusers/event/${eventId}`).reply(200, mockCollaborators);
+
+      const result = await eventUserService.getEventCollaborators(eventId);
+      expect(result).toEqual(mockCollaborators);
+    });
+
+    test('should handle error when fetching collaborators', async () => {
+      const eventId = 123;
+      mock.onGet(`/eventusers/event/${eventId}`).reply(500);
+
+      await expect(eventUserService.getEventCollaborators(eventId))
+        .rejects.toThrow('Failed to fetch event collaborators');
+    });
+  });
+
+  describe('getUserEvents', () => {
+    test('should fetch user events successfully', async () => {
+      const userId = 1;
+      const mockEvents = [
+        { event_id: 1, user_id: 1, can_edit: true },
+        { event_id: 2, user_id: 1, can_edit: false }
+      ];
+
+      mock.onGet(`/eventusers/user/${userId}`).reply(200, mockEvents);
+
+      const result = await eventUserService.getUserEvents(userId);
+      expect(result).toEqual(mockEvents);
+    });
+
+    test('should handle error when fetching user events', async () => {
+      const userId = 1;
+      mock.onGet(`/eventusers/user/${userId}`).reply(404);
+
+      await expect(eventUserService.getUserEvents(userId))
+        .rejects.toThrow('Failed to fetch user events');
+    });
+  });
+
+  describe('addCollaborator', () => {
+    test('should add collaborator with view permissions by default', async () => {
+      const eventId = 123;
+      const userId = 2;
+
+      mock.onPost('/eventusers').reply(200);
+
+      const result = await eventUserService.addCollaborator(eventId, userId);
+      
+      expect(result).toEqual({ success: true });
+      expect(mock.history.post[0].data).toBe(JSON.stringify({
+        event_id: eventId,
+        user_id: userId,
+        can_edit: false
+      }));
+    });
+
+    test('should add collaborator with edit permissions', async () => {
+      const eventId = 123;
+      const userId = 2;
+
+      mock.onPost('/eventusers').reply(200);
+
+      const result = await eventUserService.addCollaborator(eventId, userId, true);
+      
+      expect(result).toEqual({ success: true });
+      expect(mock.history.post[0].data).toBe(JSON.stringify({
+        event_id: eventId,
+        user_id: userId,
+        can_edit: true
+      }));
+    });
+
+    test('should handle error when adding collaborator', async () => {
+      const eventId = 123;
+      const userId = 2;
+      mock.onPost('/eventusers').reply(400);
+
+      await expect(eventUserService.addCollaborator(eventId, userId))
+        .rejects.toThrow('Failed to add collaborator');
+    });
+  });
+
+  describe('updateCollaboratorPermissions', () => {
+    test('should update collaborator permissions successfully', async () => {
+      const eventId = 123;
+      const userId = 2;
+      const canEdit = true;
+
+      mock.onPut(`/eventusers/${eventId}/${userId}`).reply(200);
+
+      const result = await eventUserService.updateCollaboratorPermissions(eventId, userId, canEdit);
+      
+      expect(result).toEqual({ success: true });
+      expect(mock.history.put[0].data).toBe(JSON.stringify({
+        event_id: eventId,
+        user_id: userId,
+        can_edit: canEdit
+      }));
+    });
+
+    test('should handle error when updating permissions', async () => {
+      const eventId = 123;
+      const userId = 2;
+      mock.onPut(`/eventusers/${eventId}/${userId}`).reply(500);
+
+      await expect(eventUserService.updateCollaboratorPermissions(eventId, userId, true))
+        .rejects.toThrow('Failed to update collaborator permissions');
+    });
+  });
+
+  describe('removeCollaborator', () => {
+    test('should remove collaborator successfully', async () => {
+      const eventId = 123;
+      const userId = 2;
+
+      mock.onDelete(`/eventusers/${eventId}/${userId}`).reply(200);
+
+      const result = await eventUserService.removeCollaborator(eventId, userId);
+      expect(result).toEqual({ success: true });
+    });
+
+    test('should handle error when removing collaborator', async () => {
+      const eventId = 123;
+      const userId = 2;
+      mock.onDelete(`/eventusers/${eventId}/${userId}`).reply(404);
+
+      await expect(eventUserService.removeCollaborator(eventId, userId))
+        .rejects.toThrow('Failed to remove collaborator');
+    });
+  });
+
+  describe('getEventEditors', () => {
+    test('should fetch event editors successfully', async () => {
+      const eventId = 123;
+      const mockEditors = [
+        { event_id: 123, user_id: 1, can_edit: true },
+        { event_id: 123, user_id: 3, can_edit: true }
+      ];
+
+      mock.onGet(`/eventusers/event/${eventId}/editors`).reply(200, mockEditors);
+
+      const result = await eventUserService.getEventEditors(eventId);
+      expect(result).toEqual(mockEditors);
+    });
+
+    test('should handle error when fetching editors', async () => {
+      const eventId = 123;
+      mock.onGet(`/eventusers/event/${eventId}/editors`).reply(500);
+
+      await expect(eventUserService.getEventEditors(eventId))
+        .rejects.toThrow('Failed to fetch event editors');
+    });
+  });
+
+  describe('canUserEditEvent', () => {
+    test('should return true if user can edit event', async () => {
+      const eventId = 123;
+      const userId = 1;
+      const mockPermission = { can_edit: true };
+
+      mock.onGet(`/eventusers/${eventId}/${userId}`).reply(200, mockPermission);
+
+      const result = await eventUserService.canUserEditEvent(eventId, userId);
+      expect(result).toBe(true);
+    });
+
+    test('should return false if user cannot edit event', async () => {
+      const eventId = 123;
+      const userId = 1;
+      const mockPermission = { can_edit: false };
+
+      mock.onGet(`/eventusers/${eventId}/${userId}`).reply(200, mockPermission);
+
+      const result = await eventUserService.canUserEditEvent(eventId, userId);
+      expect(result).toBe(false);
+    });
+
+    test('should return false if user is not found', async () => {
+      const eventId = 123;
+      const userId = 1;
+
+      mock.onGet(`/eventusers/${eventId}/${userId}`).reply(404);
+
+      const result = await eventUserService.canUserEditEvent(eventId, userId);
+      expect(result).toBe(false);
+    });
+  });
+});
+
+describe('Additional Auth Service Tests', () => {
+  afterEach(() => {
+    mock.reset();
+    localStorage.clear();
+  });
+
+  describe('changePassword', () => {
+    test('should change password successfully', async () => {
+      const userId = 1;
+      const oldPassword = 'oldpass';
+      const newPassword = 'newpass';
+      const mockUser = {
+        id: userId,
+        username: 'testuser',
+        password_hash: btoa(oldPassword + 'salt_key_2024'),
+        name: 'Test User'
+      };
+
+      mock.onGet(`/users/${userId}`).reply(200, mockUser);
+      mock.onPut(`/users/${userId}`).reply(200);
+
+      const result = await authService.changePassword(userId, oldPassword, newPassword);
+      
+      expect(result).toEqual({ success: true });
+      
+      // Check that the password was updated
+      const putRequest = mock.history.put[0];
+      const updatedUser = JSON.parse(putRequest.data);
+      expect(updatedUser.password_hash).toBe(btoa(newPassword + 'salt_key_2024'));
+    });
+
+    test('should throw error for incorrect current password', async () => {
+      const userId = 1;
+      const oldPassword = 'wrongpass';
+      const newPassword = 'newpass';
+      const mockUser = {
+        id: userId,
+        password_hash: btoa('correctpass' + 'salt_key_2024')
+      };
+
+      mock.onGet(`/users/${userId}`).reply(200, mockUser);
+
+      await expect(authService.changePassword(userId, oldPassword, newPassword))
+        .rejects.toThrow('Current password is incorrect');
+    });
+
+    test('should handle server error during password change', async () => {
+      const userId = 1;
+      mock.onGet(`/users/${userId}`).reply(500);
+
+      await expect(authService.changePassword(userId, 'old', 'new'))
+        .rejects.toThrow('Password change failed. Please try again.');
+    });
+  });
+
+  describe('updateTimezone', () => {
+    test('should update user timezone successfully', async () => {
+      const userId = 1;
+      const newTimezone = 'America/New_York';
+      const mockUser = {
+        id: userId,
+        name: 'Test User',
+        username: 'testuser',
+        preferred_timezone: 'UTC'
+      };
+
+      mock.onGet(`/users/${userId}`).reply(200, mockUser);
+      mock.onPut(`/users/${userId}`).reply(200);
+
+      const result = await authService.updateTimezone(userId, newTimezone);
+      
+      expect(result.success).toBe(true);
+      expect(result.user.preferred_timezone).toBe(newTimezone);
+      
+      // Check that the timezone was updated in the request
+      const putRequest = mock.history.put[0];
+      const updatedUser = JSON.parse(putRequest.data);
+      expect(updatedUser.preferred_timezone).toBe(newTimezone);
+    });
+
+    test('should handle error during timezone update', async () => {
+      const userId = 1;
+      mock.onGet(`/users/${userId}`).reply(500);
+
+      await expect(authService.updateTimezone(userId, 'EST'))
+        .rejects.toThrow('Timezone update failed. Please try again.');
+    });
+  });
+});
+
+describe('Additional Event Service Tests', () => {
+  afterEach(() => {
+    mock.reset();
+  });
+
+  describe('getLastEventId', () => {
+    test('should return last event ID', async () => {
+      const lastId = 42;
+      mock.onGet('/events/getlasteventid').reply(200, lastId);
+
+      const result = await eventService.getLastEventId();
+      expect(result).toBe(lastId);
+    });
+
+    test('should return 0 when no events exist', async () => {
+      mock.onGet('/events/getlasteventid').reply(404);
+
+      const result = await eventService.getLastEventId();
+      expect(result).toBe(0);
+    });
+  });
+
+  describe('getEventsByTag', () => {
+    test('should fetch events by tag successfully', async () => {
+      const tag = 'work';
+      const mockEvents = [
+        { id: 1, title: 'Meeting', tag: 'work' },
+        { id: 2, title: 'Conference', tag: 'work' }
+      ];
+
+      mock.onGet(`/events/getbytag/${tag}`).reply(200, mockEvents);
+
+      const result = await eventService.getEventsByTag(tag);
+      expect(result).toEqual(mockEvents);
+    });
+
+    test('should handle error when fetching events by tag', async () => {
+      const tag = 'nonexistent';
+      mock.onGet(`/events/getbytag/${tag}`).reply(404);
+
+      await expect(eventService.getEventsByTag(tag))
+        .rejects.toThrow('Failed to fetch events by tag');
+    });
+  });
+
+  describe('getEventsByTitle', () => {
+    test('should fetch events by title successfully', async () => {
+      const title = 'Meeting';
+      const encodedTitle = encodeURIComponent(title);
+      const mockEvents = [
+        { id: 1, title: 'Meeting with Team' },
+        { id: 2, title: 'Project Meeting' }
+      ];
+
+      mock.onGet(`/events/getbytitle/${encodedTitle}`).reply(200, mockEvents);
+
+      const result = await eventService.getEventsByTitle(title);
+      expect(result).toEqual(mockEvents);
+    });
+
+    test('should handle special characters in title', async () => {
+      const title = 'Meeting & Review';
+      const encodedTitle = encodeURIComponent(title);
+      const mockEvents = [{ id: 1, title: title }];
+
+      mock.onGet(`/events/getbytitle/${encodedTitle}`).reply(200, mockEvents);
+
+      const result = await eventService.getEventsByTitle(title);
+      expect(result).toEqual(mockEvents);
+    });
+  });
+
+  describe('getEventsByRecurrence', () => {
+    test('should fetch events by recurrence successfully', async () => {
+      const recurrence = 'weekly';
+      const mockEvents = [
+        { id: 1, title: 'Weekly Standup', recurrence: 'weekly' }
+      ];
+
+      mock.onGet(`/events/getbyrecurrence/${recurrence}`).reply(200, mockEvents);
+
+      const result = await eventService.getEventsByRecurrence(recurrence);
+      expect(result).toEqual(mockEvents);
+    });
+
+    test('should handle error when fetching events by recurrence', async () => {
+      const recurrence = 'invalid';
+      mock.onGet(`/events/getbyrecurrence/${recurrence}`).reply(400);
+
+      await expect(eventService.getEventsByRecurrence(recurrence))
+        .rejects.toThrow('Failed to fetch events by recurrence');
+    });
+  });
+
+  describe('generateShareableLink', () => {
+    test('should generate shareable link successfully', async () => {
+      const eventId = 123;
+      const mockResponse = { shareableLink: '/shared/abc123' };
+
+      mock.onGet(`/events/${eventId}/share`).reply(200, mockResponse);
+
+      const result = await eventService.generateShareableLink(eventId);
+      expect(result).toEqual(mockResponse);
+    });
+
+    test('should handle error when generating link', async () => {
+      const eventId = 123;
+      mock.onGet(`/events/${eventId}/share`).reply(500);
+
+      await expect(eventService.generateShareableLink(eventId))
+        .rejects.toThrow('Failed to generate shareable link');
+    });
+  });
+
+  describe('getEventByShareToken', () => {
+    test('should fetch shared event successfully', async () => {
+      const shareToken = 'abc123';
+      const mockEvent = { id: 1, title: 'Shared Event' };
+
+      mock.onGet(`/events/shared/${shareToken}`).reply(200, mockEvent);
+
+      const result = await eventService.getEventByShareToken(shareToken);
+      expect(result).toEqual(mockEvent);
+    });
+
+    test('should handle invalid share token', async () => {
+      const shareToken = 'invalid';
+      mock.onGet(`/events/shared/${shareToken}`).reply(404);
+
+      await expect(eventService.getEventByShareToken(shareToken))
+        .rejects.toThrow('Failed to fetch shared event');
+    });
   });
 });
