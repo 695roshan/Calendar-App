@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { eventService, eventUserService } from '../services/api';
 import { convertFromUTC } from '../utils/timezone';
@@ -20,12 +20,49 @@ const Calendar = () => {
   const [notificationPermission, setNotificationPermission] = useState('default');
   const [notifiedEvents, setNotifiedEvents] = useState(new Set());
   const [allEvents, setAllEvents] = useState([]);  // All events (owned + shared)
+  const [filters, setFilters] = useState({
+    shared: 'all', // 'all', 'shared', 'owned'
+    tags: [],
+    colors: [],
+    repeat: [] // Array of selected repeat options: 'NONE', 'HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'
+  });
+
+  // Filter events based on current filter settings
+  const applyFilters = useCallback((events) => {
+    return events.filter(event => {
+      // Filter by sharing status
+      if (filters.shared === 'shared' && !event.isShared) return false;
+      if (filters.shared === 'owned' && event.isShared) return false;
+      
+      // Filter by tags (if any tags are selected)
+      if (filters.tags.length > 0) {
+        const eventTag = event.tag || '';
+        if (!filters.tags.includes(eventTag)) return false;
+      }
+      
+      // Filter by colors (if any colors are selected)
+      if (filters.colors.length > 0) {
+        const eventColor = event.color || '#6b73ff';
+        if (!filters.colors.includes(eventColor)) return false;
+      }
+      
+      // Filter by repeat pattern
+      if (filters.repeat.length > 0) {
+        const eventRepeat = event.repeat || 'NONE';
+        if (!filters.repeat.includes(eventRepeat)) return false;
+      }
+      
+      return true;
+    });
+  }, [filters]);
 
   // Generate repeated event instances for a given date range
   const generateRepeatedEvents = useCallback((events, startDate, endDate) => {
+    // First apply filters to the base events
+    const filteredEvents = applyFilters(events);
     const repeatedEvents = [];
     
-    events.forEach(event => {
+    filteredEvents.forEach(event => {
       // Convert UTC dates to user timezone for processing
       const eventStart = convertFromUTC(event.start_date, userTimezone);
       const eventEnd = convertFromUTC(event.end_date, userTimezone);
@@ -79,7 +116,7 @@ const Calendar = () => {
       let maxInstances;
       switch (event.repeat) {
         case 'HOURLY':
-          maxInstances = 744; // ~1 month of hourly events (24 * 31)
+          maxInstances = 8760; // ~1 year of hourly events (24 * 365)
           break;
         case 'DAILY':
           maxInstances = 1095; // ~3 years of daily events (365 * 3)
@@ -143,7 +180,34 @@ const Calendar = () => {
     });
     
     return repeatedEvents;
-  }, [userTimezone]);
+  }, [userTimezone, applyFilters]);
+
+  // Get unique values for filter options
+  const getFilterOptions = useCallback(() => {
+    // Use the same tag options as in EventModal
+    const tagOptions = [
+      { value: 'personal', label: 'Personal' },
+      { value: 'work', label: 'Work' },
+      { value: 'university', label: 'University' },
+      { value: 'health', label: 'Health' },
+      { value: 'family', label: 'Family' },
+      { value: 'travel', label: 'Travel' },
+      { value: 'meeting', label: 'Meeting' },
+      { value: 'appointment', label: 'Appointment' },
+      { value: 'others', label: 'Others' }
+    ];
+    
+    // Use the same color options as in EventModal
+    const colorOptions = [
+      '#6b73ff', '#9b59b6', '#ff9a9e', '#2ecc71', '#e74c3c', 
+      '#f39c12', '#e67e22', '#34495e', '#95a5a6', '#1abc9c'
+    ];
+    
+    // Include all repeat options available in the system
+    const repeatOptions = ['NONE', 'HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'];
+    
+    return { tagOptions, colorOptions, repeatOptions };
+  }, []);
 
   // Request notification permission when component mounts
   useEffect(() => {
@@ -1022,6 +1086,234 @@ const Calendar = () => {
     }
   };
 
+  // Filter Bar Component
+  const FilterBar = () => {
+    const { tagOptions, colorOptions, repeatOptions } = getFilterOptions();
+    const [showColorDropdown, setShowColorDropdown] = useState(false);
+    const [showTagDropdown, setShowTagDropdown] = useState(false);
+    const [showRepeatDropdown, setShowRepeatDropdown] = useState(false);
+    const colorDropdownRef = useRef(null);
+    const tagDropdownRef = useRef(null);
+    const repeatDropdownRef = useRef(null);
+    
+    // Close dropdowns when clicking outside
+    useEffect(() => {
+      const handleClickOutside = (event) => {
+        if (colorDropdownRef.current && !colorDropdownRef.current.contains(event.target)) {
+          setShowColorDropdown(false);
+        }
+        if (tagDropdownRef.current && !tagDropdownRef.current.contains(event.target)) {
+          setShowTagDropdown(false);
+        }
+        if (repeatDropdownRef.current && !repeatDropdownRef.current.contains(event.target)) {
+          setShowRepeatDropdown(false);
+        }
+      };
+
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }, []);
+    
+    const handleFilterChange = (filterType, value) => {
+      setFilters(prev => {
+        if (filterType === 'tags' || filterType === 'colors' || filterType === 'repeat') {
+          if (value === 'all') {
+            return { ...prev, [filterType]: [] };
+          } else {
+            // Toggle the value in the array
+            const currentValues = prev[filterType];
+            const newValues = currentValues.includes(value)
+              ? currentValues.filter(v => v !== value)
+              : [...currentValues, value];
+            return { ...prev, [filterType]: newValues };
+          }
+        } else {
+          return { ...prev, [filterType]: value };
+        }
+      });
+    };
+
+    const clearAllFilters = () => {
+      setFilters({
+        shared: 'all',
+        tags: [],
+        colors: [],
+        repeat: []
+      });
+    };
+
+    const hasActiveFilters = filters.shared !== 'all' || 
+                           filters.tags.length > 0 || 
+                           filters.colors.length > 0 || 
+                           filters.repeat.length > 0;
+
+    return (
+      <div className="filter-bar">
+        <div className="filter-section">
+          <label className="filter-label">Sharing:</label>
+          <select 
+            value={filters.shared} 
+            onChange={(e) => handleFilterChange('shared', e.target.value)}
+            className="filter-select"
+          >
+            <option value="all">All Events</option>
+            <option value="owned">My Events</option>
+            <option value="shared">Shared Events</option>
+          </select>
+        </div>
+
+        <div className="filter-section">
+          <label className="filter-label">Tags:</label>
+          <div className="color-dropdown-container" ref={tagDropdownRef}>
+            <button
+              type="button"
+              className="color-dropdown-trigger"
+              onClick={() => setShowTagDropdown(!showTagDropdown)}
+            >
+              {filters.tags.length > 0 ? (
+                <span>{filters.tags.length} selected</span>
+              ) : (
+                <span>All Tags</span>
+              )}
+              <span className="dropdown-arrow">▼</span>
+            </button>
+            
+            {showTagDropdown && (
+              <div className="color-dropdown-menu">
+                <div 
+                  className={`color-dropdown-option ${filters.tags.length === 0 ? 'selected' : ''}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    handleFilterChange('tags', 'all');
+                  }}
+                >
+                  <span>All Tags</span>
+                </div>
+                {tagOptions.map(tag => (
+                  <div
+                    key={tag.value}
+                    className={`color-dropdown-option ${filters.tags.includes(tag.value) ? 'selected' : ''}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      handleFilterChange('tags', tag.value);
+                    }}
+                  >
+                    <span>{tag.label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="filter-section">
+          <label className="filter-label">Colors:</label>
+          <div className="color-dropdown-container" ref={colorDropdownRef}>
+            <button
+              type="button"
+              className="color-dropdown-trigger"
+              onClick={() => setShowColorDropdown(!showColorDropdown)}
+            >
+              {filters.colors.length > 0 ? (
+                <div className="selected-color-display">
+                  <span>{filters.colors.length} selected</span>
+                </div>
+              ) : (
+                <span>All Colors</span>
+              )}
+              <span className="dropdown-arrow">▼</span>
+            </button>
+            
+            {showColorDropdown && (
+              <div className="color-dropdown-menu">
+                <div 
+                  className={`color-dropdown-option ${filters.colors.length === 0 ? 'selected' : ''}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    handleFilterChange('colors', 'all');
+                  }}
+                >
+                  <span>All Colors</span>
+                </div>
+                {colorOptions.map(color => (
+                  <div
+                    key={color}
+                    className={`color-dropdown-option ${filters.colors.includes(color) ? 'selected' : ''}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      handleFilterChange('colors', color);
+                    }}
+                  >
+                    <div 
+                      className="color-circle" 
+                      style={{ backgroundColor: color }}
+                    ></div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="filter-section">
+          <label className="filter-label">Repeat:</label>
+          <div className="color-dropdown-container" ref={repeatDropdownRef}>
+            <button
+              type="button"
+              className="color-dropdown-trigger"
+              onClick={() => setShowRepeatDropdown(!showRepeatDropdown)}
+            >
+              {filters.repeat.length > 0 ? (
+                <span>{filters.repeat.length} selected</span>
+              ) : (
+                <span>All Types</span>
+              )}
+              <span className="dropdown-arrow">▼</span>
+            </button>
+            
+            {showRepeatDropdown && (
+              <div className="color-dropdown-menu">
+                <div 
+                  className={`color-dropdown-option ${filters.repeat.length === 0 ? 'selected' : ''}`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    handleFilterChange('repeat', 'all');
+                  }}
+                >
+                  <span>All Types</span>
+                </div>
+                {repeatOptions.map(option => (
+                  <div
+                    key={option}
+                    className={`color-dropdown-option ${filters.repeat.includes(option) ? 'selected' : ''}`}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      handleFilterChange('repeat', option);
+                    }}
+                  >
+                    <span>{option === 'NONE' ? 'No Repeat' : option.charAt(0) + option.slice(1).toLowerCase()}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {hasActiveFilters && (
+          <button 
+            onClick={clearAllFilters}
+            className="clear-filters-btn"
+            title="Clear all filters"
+          >
+            Clear Filters
+          </button>
+        )}
+      </div>
+    );
+  };
+
   if (loading) {
     return (
       <div className="calendar-loading">
@@ -1097,6 +1389,8 @@ const Calendar = () => {
           </div>
         </div>
       </div>
+      
+      <FilterBar />
       
       <div className="calendar-content">
         {renderView()}
