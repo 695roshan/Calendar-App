@@ -41,7 +41,7 @@ jobs:
       # 🧪 Run backend unit & integration tests
       - name: Run backend unit & integration tests
         working-directory: calendar-app
-        run: mvn test
+        run: mvn verify
 
       # 🧪 Run frontend tests
       - name: Run frontend tests
