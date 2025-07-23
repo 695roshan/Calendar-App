@@ -52,3 +52,15 @@ jobs:
       - name: Build frontend
         working-directory: calendar-app/src/main/resources/static/react-frontend
         run: npm run build
+
+      # 🚀 Start the Spring Boot app in the background
+      - name: Start Spring Boot app in background
+        working-directory: calendar-app
+        run: |
+          nohup mvn spring-boot:run > spring.log 2>&1 &
+          echo $! > spring.pid
+
+      # 🎭 Run Playwright System tests (Java)
+      - name: Run Playwright System tests
+        working-directory: calendar-app
+        run: mvn test -Dtest=**.system_tests.*Test

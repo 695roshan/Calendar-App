@@ -9,6 +9,12 @@ import './Calendar.css';
 
 const Calendar = () => {
   const { user } = useAuth();
+  // Redirect to login if no user is logged in
+  useEffect(() => {
+    if (!user) {
+      window.location.replace('/login');
+    }
+  }, [user]);
   const userTimezone = user?.preferred_timezone || 'UTC';
   const [view, setView] = useState('month'); // 'day', 'week', 'month'
   const [currentDate, setCurrentDate] = useState(new Date());

@@ -1,0 +1,234 @@
+package com.calendar_app.calendar_app.system_tests;
+
+import com.microsoft.playwright.Locator;
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.options.AriaRole;
+
+public class SystemTest {
+
+    // Shared between all tests in this class.
+    static Playwright playwright;
+    static Browser browser;
+
+    // New instance for each test method.
+    BrowserContext context;
+    Page page;
+
+    @BeforeAll
+    static void launchBrowser() {
+        playwright = Playwright.create();
+        // browser = playwright.chromium().launch();
+        browser = playwright.chromium().launch(
+                new BrowserType.LaunchOptions()
+                        .setHeadless(true)
+                        .setSlowMo(300));
+    }
+
+    @AfterAll
+    static void closeBrowser() {
+        BrowserContext context = browser.newContext();
+        Page page = context.newPage();
+        // Make DELETE request using the page's request context
+        page.request().delete("http://localhost:8080/api/events/1");
+        page.request().delete("http://localhost:8080/api/users/1");
+        playwright.close();
+    }
+
+    @BeforeEach
+    void createContextAndPage() {
+        context = browser.newContext();
+        page = context.newPage();
+        page.navigate("http://localhost:3000");
+    }
+
+    @AfterEach
+    void closeContext() {
+        context.close();
+    }
+
+    // Register a new user
+    void registerNewUser() {
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create Account")).click();
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).click();
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).fill("John Doe");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).fill("jdoe");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Password").setExact(true))
+                .fill("johN@d0W");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Password").setExact(true)).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Confirm Password")).fill("johN@d0W");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create Account")).click();
+    }
+
+    // log in an existing user
+    void loginUser() {
+        // If the user does not exist, register them
+        if (page.request().get("http://localhost:8080/api/users/getbyusername/jdoe").status() == 404) {
+            registerNewUser();
+        } else {
+            assertThat(page.locator("#root")).containsText("Welcome back! Please sign in.");
+            page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).click();
+            page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).fill("jdoe");
+            page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Password")).click();
+            page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Password")).fill("johN@d0W");
+            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign In")).click();
+        }
+    }
+
+    @Test
+    void shouldLoadLoginPage() {
+        assertEquals("Calendar App", page.title());
+        // Check if the main heading is present
+        assertThat(page.getByRole(AriaRole.HEADING)).containsText("Calendar App");
+        // Check if the "Welcome back! Please sign in" text is present
+        assertThat(page.locator("#root")).containsText("Welcome back! Please sign in.");
+    }
+
+    @Test
+    void shouldRegisterNewUser() {
+        // If the user is already registered, log them out first
+        if (page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("+ New Event")).count() == 1) {
+            page.getByTestId("profile-trigger").click();
+            page.getByTestId("logout-button").click();
+        }
+        // Delete event if it exists
+        page.request().delete("http://localhost:8080/api/events/1");
+        // Delete the user if it exists
+        page.request().delete("http://localhost:8080/api/users/1");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create Account")).click();
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).click();
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).fill("John Doe");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).fill("jdoe");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Password").setExact(true))
+                .fill("johN@d0W");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Password").setExact(true)).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Confirm Password")).fill("johN@d0W");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create Account")).click();
+        assertThat(page.locator("h1")).containsText("Calendar");
+        assertThat(page.getByTestId("calendar-container")).containsText("🌍 UTC");
+        assertThat(page.getByTestId("profile-avatar")).containsText("JD");
+    }
+
+    @Test
+    void shouldAllowUserLogin() {
+        // If the user is already logged in, log them out first
+        if (page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("+ New Event")).count() == 1) {
+            page.getByTestId("profile-trigger").click();
+            page.getByTestId("logout-button").click();
+        }
+        // If the user does not exist, register them
+        if (page.request().get("http://localhost:8080/api/users/getbyusername/jdoe").status() == 404) {
+            registerNewUser();
+            assertThat(page.locator("h1")).containsText("Calendar");
+            assertThat(page.getByTestId("calendar-container")).containsText("🌍 UTC");
+            assertThat(page.getByTestId("profile-avatar")).containsText("JD");
+        }
+        // In the login page, if the user exists, log them in
+        else {
+            assertThat(page.locator("#root")).containsText("Welcome back! Please sign in.");
+            page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).click();
+            page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).fill("jdoe");
+            page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Password")).click();
+            page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Password")).fill("johN@d0W");
+            page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign In")).click();
+            assertThat(page.locator("h1")).containsText("Calendar");
+            assertThat(page.getByTestId("calendar-container")).containsText("🌍 UTC");
+            assertThat(page.getByTestId("profile-avatar")).containsText("JD");
+        }
+    }
+
+    @Test
+    void shouldAllowUserLogOut() {
+        // log in the user first if hes not already logged in
+        if (page.getByText("Welcome back! Please sign in.").count() == 1) {
+            loginUser();
+        }
+        assertThat(page.locator("h1")).containsText("Calendar");
+        page.getByTestId("profile-trigger").click();
+        assertThat(page.getByTestId("logout-button")).containsText("🚪Logout");
+        page.getByTestId("logout-button").click();
+        assertThat(page.locator("#root")).containsText("Welcome back! Please sign in.");
+    }
+
+    @Test
+    void shouldChangePassword() {
+        // log in the user first if hes not already logged in
+        if (page.getByText("Welcome back! Please sign in.").count() == 1) {
+            loginUser();
+        }
+        assertThat(page.locator("h1")).containsText("Calendar");
+        assertThat(page.getByTestId("calendar-container")).containsText("+ New Event");
+        page.getByTestId("profile-trigger").click();
+        assertThat(page.getByTestId("change-password-button")).containsText("🔒Change Password");
+        page.getByTestId("change-password-button").click();
+        page.getByTestId("current-password-input").click();
+        page.getByTestId("current-password-input").fill("johN@d0W");
+        page.getByTestId("new-password-input").click();
+        page.getByTestId("new-password-input").fill("d0W@johN");
+        page.getByTestId("confirm-password-input").click();
+        page.getByTestId("confirm-password-input").fill("d0W@johN");
+        page.getByTestId("update-password-button").click();
+        assertThat(page.getByTestId("password-message")).containsText("Password changed successfully!");
+
+        page.getByTestId("current-password-input").click();
+        page.getByTestId("current-password-input").fill("d0W@johN");
+        page.getByTestId("new-password-input").click();
+        page.getByTestId("new-password-input").fill("johN@d0W");
+        page.getByTestId("confirm-password-input").click();
+        page.getByTestId("confirm-password-input").fill("johN@d0W");
+        page.getByTestId("update-password-button").click();
+        assertThat(page.getByTestId("password-message")).containsText("Password changed successfully!");
+    }
+
+    @Test
+    void shouldCreateEvent() {
+        // log in the user first if hes not already logged in
+        if (page.getByText("Welcome back! Please sign in.").count() == 1) {
+            loginUser();
+        }
+        assertThat(page.locator("h1")).containsText("Calendar");
+        page.getByTestId("month-view").locator("div").filter(new Locator.FilterOptions().setHasText("23")).nth(3)
+                .click();
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Event Title")).fill("test event");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time")).click();
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time")).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time")).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time")).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time"))
+                .fill("2025-07-23T18:00");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time")).click();
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time")).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time")).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time")).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time"))
+                .fill("2025-07-23T19:00");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description")).click();
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description")).fill("event description");
+        page.locator("select[name=\"tag\"]").selectOption("university");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Event location (optional)")).click();
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Event location (optional)"))
+                .fill("Passau");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("#ff9a9e")).click();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save")).click();
+        assertThat(page.getByTestId("month-view")).containsText("test event");
+        page.getByText("test event").click();
+        assertThat(page.locator("#modal-title")).containsText("Edit Event");
+    }
+}

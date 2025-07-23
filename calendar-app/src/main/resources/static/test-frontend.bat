@@ -11,7 +11,7 @@ if not exist node_modules (
 )
 
 echo Running test suite...
-npm test -- --coverage --watchAll=false
+npm test -- --coverage --watchAll=false --silent
 
 echo.
 echo Test run complete!
