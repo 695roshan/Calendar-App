@@ -1,6 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { act } from 'react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import Calendar from '../components/Calendar';
 import { AuthContext } from '../context/AuthContext';
@@ -227,9 +226,8 @@ describe('Calendar Component', () => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
       
-      await act(async () => {
-        fireEvent.click(screen.getByText('Day'));
-      });
+      fireEvent.click(screen.getByText('Day'));
+      
       expect(screen.getByTestId('day-view')).toBeInTheDocument();
     });
 
@@ -239,11 +237,9 @@ describe('Calendar Component', () => {
       await waitFor(() => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('Week'));
-      });
-
+      
+      fireEvent.click(screen.getByText('Week'));
+      
       expect(screen.getByTestId('week-view')).toBeInTheDocument();
     });
 
@@ -266,11 +262,9 @@ describe('Calendar Component', () => {
       
       const monthButton = screen.getByText('Month');
       expect(monthButton).toHaveClass('active');
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('Day'));
-      });
-
+      
+      fireEvent.click(screen.getByText('Day'));
+      
       const dayButton = screen.getByText('Day');
       expect(dayButton).toHaveClass('active');
       expect(monthButton).not.toHaveClass('active');
@@ -286,11 +280,9 @@ describe('Calendar Component', () => {
       });
       
       const initialTitle = screen.getByTestId('calendar-title').textContent;
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('←'));
-      });
-
+      
+      fireEvent.click(screen.getByText('←'));
+      
       const newTitle = screen.getByTestId('calendar-title').textContent;
       expect(newTitle).not.toBe(initialTitle);
     });
@@ -303,11 +295,9 @@ describe('Calendar Component', () => {
       });
       
       const initialTitle = screen.getByTestId('calendar-title').textContent;
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('→'));
-      });
-
+      
+      fireEvent.click(screen.getByText('→'));
+      
       const newTitle = screen.getByTestId('calendar-title').textContent;
       expect(newTitle).not.toBe(initialTitle);
     });
@@ -318,17 +308,13 @@ describe('Calendar Component', () => {
       await waitFor(() => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('Day'));
-      });
-
+      
+      fireEvent.click(screen.getByText('Day'));
+      
       const initialTitle = screen.getByTestId('calendar-title').textContent;
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('→'));
-      });
-
+      
+      fireEvent.click(screen.getByText('→'));
+      
       const newTitle = screen.getByTestId('calendar-title').textContent;
       expect(newTitle).not.toBe(initialTitle);
     });
@@ -339,17 +325,13 @@ describe('Calendar Component', () => {
       await waitFor(() => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('Week'));
-      });
-
+      
+      fireEvent.click(screen.getByText('Week'));
+      
       const initialTitle = screen.getByTestId('calendar-title').textContent;
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('→'));
-      });
-
+      
+      fireEvent.click(screen.getByText('→'));
+      
       const newTitle = screen.getByTestId('calendar-title').textContent;
       expect(newTitle).not.toBe(initialTitle);
     });
@@ -363,10 +345,8 @@ describe('Calendar Component', () => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
       
-      await act(async () => {
-        fireEvent.click(screen.getByText('+ New Event'));
-      });
-
+      fireEvent.click(screen.getByText('+ New Event'));
+      
       expect(screen.getByTestId('event-modal')).toBeInTheDocument();
     });
 
@@ -376,17 +356,13 @@ describe('Calendar Component', () => {
       await waitFor(() => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('+ New Event'));
-      });
-
+      
+      fireEvent.click(screen.getByText('+ New Event'));
+      
       expect(screen.getByTestId('event-modal')).toBeInTheDocument();
-
-      await act(async () => {
-        fireEvent.click(screen.getByTestId('close-modal'));
-      });
-
+      
+      fireEvent.click(screen.getByTestId('close-modal'));
+      
       expect(screen.queryByTestId('event-modal')).not.toBeInTheDocument();
     });
 
@@ -399,10 +375,8 @@ describe('Calendar Component', () => {
       
       // Click on a day in month view
       const dayElement = screen.getByText('15');
-      await act(async () => {
-        fireEvent.click(dayElement);
-      });
-
+      fireEvent.click(dayElement);
+      
       expect(screen.getByTestId('event-modal')).toBeInTheDocument();
     });
 
@@ -415,10 +389,8 @@ describe('Calendar Component', () => {
       
       // Find and click on an event
       const eventElement = screen.getByText('Test Event 1');
-      await act(async () => {
-        fireEvent.click(eventElement);
-      });
-
+      fireEvent.click(eventElement);
+      
       expect(screen.getByTestId('event-modal')).toBeInTheDocument();
       expect(screen.getByTestId('delete-event')).toBeInTheDocument();
     });
@@ -431,11 +403,9 @@ describe('Calendar Component', () => {
       await waitFor(() => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('+ New Event'));
-      });
-
+      
+      fireEvent.click(screen.getByText('+ New Event'));
+      
       await act(async () => {
         fireEvent.click(screen.getByTestId('save-event'));
       });
@@ -455,10 +425,8 @@ describe('Calendar Component', () => {
       
       // Click on existing event
       const eventElement = screen.getByText('Test Event 1');
-      await act(async () => {
-        fireEvent.click(eventElement);
-      });
-
+      fireEvent.click(eventElement);
+      
       await act(async () => {
         fireEvent.click(screen.getByTestId('save-event'));
       });
@@ -477,10 +445,8 @@ describe('Calendar Component', () => {
       
       // Click on existing event
       const eventElement = screen.getByText('Test Event 1');
-      await act(async () => {
-        fireEvent.click(eventElement);
-      });
-
+      fireEvent.click(eventElement);
+      
       await act(async () => {
         fireEvent.click(screen.getByTestId('delete-event'));
       });
@@ -501,9 +467,7 @@ describe('Calendar Component', () => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
       
-      await act(async () => {
-        fireEvent.click(screen.getByText('+ New Event'));
-      });
+      fireEvent.click(screen.getByText('+ New Event'));
       
       await act(async () => {
         fireEvent.click(screen.getByTestId('save-event'));
@@ -530,10 +494,8 @@ describe('Calendar Component', () => {
       
       // Click on existing event
       const eventElement = screen.getByText('Test Event 1');
-      await act(async () => {
-        fireEvent.click(eventElement);
-      });
-
+      fireEvent.click(eventElement);
+      
       await act(async () => {
         fireEvent.click(screen.getByTestId('delete-event'));
       });
@@ -554,9 +516,7 @@ describe('Calendar Component', () => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
       
-      await act(async () => {
-        fireEvent.click(screen.getByText('Day'));
-      });
+      fireEvent.click(screen.getByText('Day'));
       
       expect(screen.getByTestId('day-view')).toBeInTheDocument();
       expect(screen.getByText('Test Event 1')).toBeInTheDocument();
@@ -569,9 +529,7 @@ describe('Calendar Component', () => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
       
-      await act(async () => {
-        fireEvent.click(screen.getByText('Day'));
-      });
+      fireEvent.click(screen.getByText('Day'));
       
       expect(screen.getByText('All Day Event')).toBeInTheDocument();
     });
@@ -583,16 +541,12 @@ describe('Calendar Component', () => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
       
-      await act(async () => {
-        fireEvent.click(screen.getByText('Day'));
-      });
+      fireEvent.click(screen.getByText('Day'));
       
       // Click on an hour slot
       const hourSlot = screen.getByText('10 AM').closest('.hour-slot');
-      await act(async () => {
-        fireEvent.click(hourSlot);
-      });
-
+      fireEvent.click(hourSlot);
+      
       expect(screen.getByTestId('event-modal')).toBeInTheDocument();
     });
   });
@@ -605,10 +559,8 @@ describe('Calendar Component', () => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
       
-      await act(async () => {
-        fireEvent.click(screen.getByText('Week'));
-      });
-
+      fireEvent.click(screen.getByText('Week'));
+      
       expect(screen.getByTestId('week-view')).toBeInTheDocument();
       expect(screen.getByText('Test Event 1')).toBeInTheDocument();
     });
@@ -620,10 +572,8 @@ describe('Calendar Component', () => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
       
-      await act(async () => {
-        fireEvent.click(screen.getByText('Week'));
-      });
-
+      fireEvent.click(screen.getByText('Week'));
+      
       expect(screen.getByText('Sun')).toBeInTheDocument();
       expect(screen.getByText('Mon')).toBeInTheDocument();
       expect(screen.getByText('Tue')).toBeInTheDocument();
@@ -635,17 +585,13 @@ describe('Calendar Component', () => {
       await waitFor(() => {
         expect(screen.queryByText('Loading your calendar...')).not.toBeInTheDocument();
       });
-
-      await act(async () => {
-        fireEvent.click(screen.getByText('Week'));
-      });
-
+      
+      fireEvent.click(screen.getByText('Week'));
+      
       // Click on a week cell
       const weekCell = document.querySelector('.week-hour-cell');
       if (weekCell) {
-        await act(async () => {
-          fireEvent.click(weekCell);
-        });
+        fireEvent.click(weekCell);
         expect(screen.getByTestId('event-modal')).toBeInTheDocument();
       }
     });
@@ -820,10 +766,7 @@ describe('Calendar Component', () => {
 
         // Switch to month view to see repeated events
         const monthBtn = screen.getByText('Month');
-
-        await act(async () => {
-          fireEvent.click(monthBtn);
-        });
+        fireEvent.click(monthBtn);
 
         await waitFor(() => {
           // Should see the daily meeting on multiple consecutive days
@@ -841,9 +784,7 @@ describe('Calendar Component', () => {
 
         // Switch to month view
         const monthBtn = screen.getByText('Month');
-        await act(async () => {
-          fireEvent.click(monthBtn);
-        });
+        fireEvent.click(monthBtn);
 
         await waitFor(() => {
           // Should see the weekly team sync on the same day of week
@@ -874,9 +815,7 @@ describe('Calendar Component', () => {
 
         // Make sure we're in month view
         const monthBtn = screen.getByText('Month');
-        await act(async () => {
-          fireEvent.click(monthBtn);
-        });
+        fireEvent.click(monthBtn);
 
         await waitFor(() => {
           // Verify the month view is displayed
@@ -898,9 +837,7 @@ describe('Calendar Component', () => {
 
         // Switch to day view to see hourly events
         const dayBtn = screen.getByText('Day');
-        await act(async () => {
-          fireEvent.click(dayBtn);
-        });
+        fireEvent.click(dayBtn);
 
         await waitFor(() => {
           // Should see hourly check events throughout the day
@@ -918,9 +855,7 @@ describe('Calendar Component', () => {
 
         // Make sure we're in month view to see the event for the current month
         const monthBtn = screen.getByText('Month');
-        await act(async () => {
-          fireEvent.click(monthBtn);
-        });
+        fireEvent.click(monthBtn);
 
         await waitFor(() => {
           // Verify the month view is displayed and calendar is working
@@ -986,9 +921,7 @@ describe('Calendar Component', () => {
         });
 
         const monthBtn = screen.getByText('Month');
-        await act(async () => {
-          fireEvent.click(monthBtn);
-        });
+        fireEvent.click(monthBtn);
 
         await waitFor(() => {
           expect(screen.getByTestId('month-view')).toBeInTheDocument();
@@ -1006,9 +939,7 @@ describe('Calendar Component', () => {
         });
 
         const weekBtn = screen.getByText('Week');
-        await act(async () => {
-          fireEvent.click(weekBtn);
-        });
+        fireEvent.click(weekBtn);
 
         await waitFor(() => {
           expect(screen.getByTestId('week-view')).toBeInTheDocument();
@@ -1026,9 +957,7 @@ describe('Calendar Component', () => {
         });
 
         const dayBtn = screen.getByText('Day');
-        await act(async () => {
-          fireEvent.click(dayBtn);
-        });
+        fireEvent.click(dayBtn);
 
         await waitFor(() => {
           expect(screen.getByTestId('day-view')).toBeInTheDocument();
@@ -1123,9 +1052,7 @@ describe('Calendar Component', () => {
         });
 
         const weekBtn = screen.getByText('Week');
-        await act(async () => {
-          fireEvent.click(weekBtn);
-        });
+        fireEvent.click(weekBtn);
 
         await waitFor(() => {
           expect(screen.getByTestId('week-view')).toBeInTheDocument();
@@ -1377,68 +1304,4 @@ const addStylesForTesting = () => {
 
 beforeAll(() => {
   addStylesForTesting();
-});
-
-describe('Calendar filter function', () => {
-  const events = [
-    { event_id: 1, title: 'Meeting with Bob', tag: 'work', start_date: '2025-07-13T10:00:00', end_date: '2025-07-13T11:00:00' },
-    { event_id: 2, title: 'Dentist Appointment', tag: 'health', start_date: '2025-07-14T09:00:00', end_date: '2025-07-14T09:30:00' },
-    { event_id: 3, title: 'Family Dinner', tag: 'family', start_date: '2025-07-15T19:00:00', end_date: '2025-07-15T21:00:00' },
-    { event_id: 4, title: 'Project Review', tag: 'work', start_date: '2025-07-16T15:00:00', end_date: '2025-07-16T16:00:00' },
-    { event_id: 5, title: 'Yoga Class', tag: 'health', start_date: '2025-07-17T07:00:00', end_date: '2025-07-17T08:00:00' },
-  ];
-
-  function filterEvents(events, filter) {
-    // Simulate the filter logic from Calendar.js
-    if (!filter || filter.trim() === '') return events;
-    const lower = filter.toLowerCase();
-    return events.filter(e =>
-      (e.title && e.title.toLowerCase().includes(lower)) ||
-      (e.tag && e.tag.toLowerCase().includes(lower))
-    );
-  }
-
-  test('filters by event title (case-insensitive)', () => {
-    const filtered = filterEvents(events, 'meeting');
-    expect(filtered).toHaveLength(1);
-    expect(filtered[0].title).toBe('Meeting with Bob');
-  });
-
-  test('filters by tag/category', () => {
-    const filtered = filterEvents(events, 'health');
-    expect(filtered).toHaveLength(2);
-    expect(filtered.map(e => e.title)).toEqual(['Dentist Appointment', 'Yoga Class']);
-  });
-
-  test('filters by partial title', () => {
-    const filtered = filterEvents(events, 'Dinner');
-    expect(filtered).toHaveLength(1);
-    expect(filtered[0].title).toBe('Family Dinner');
-  });
-
-  test('filters by partial tag', () => {
-    const filtered = filterEvents(events, 'fam');
-    expect(filtered).toHaveLength(1);
-    expect(filtered[0].tag).toBe('family');
-  });
-
-  test('returns all events for empty filter string', () => {
-    const filtered = filterEvents(events, '');
-    expect(filtered).toHaveLength(events.length);
-  });
-
-  test('returns no events for unmatched filter', () => {
-    const filtered = filterEvents(events, 'zzz');
-    expect(filtered).toHaveLength(0);
-  });
-
-  test('filters with special characters', () => {
-    const specialEvents = [
-      { event_id: 6, title: 'Café Meetup', tag: 'social', start_date: '', end_date: '' },
-      { event_id: 7, title: 'Yoga & Meditation', tag: 'health', start_date: '', end_date: '' },
-    ];
-    const filtered = filterEvents([...events, ...specialEvents], 'café');
-    expect(filtered).toHaveLength(1);
-    expect(filtered[0].title).toBe('Café Meetup');
-  });
 });

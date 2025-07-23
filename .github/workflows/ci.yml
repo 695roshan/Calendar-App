@@ -46,7 +46,7 @@ jobs:
       # 🧪 Run frontend tests
       - name: Run frontend tests
         working-directory: calendar-app/src/main/resources/static/react-frontend
-        run: npm test -- --coverage --watchAll=false --passWithNoTests
+        run: npm test -- --coverage --watchAll=false --passWithNoTests --silent
 
       # 🏗️ Build frontend for production
       - name: Build frontend

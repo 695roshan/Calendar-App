@@ -337,3 +337,6 @@ Caused by: org.h2.jdbc.JdbcSQLNonTransientConnectionException: The connection wa
 2025-07-21 21:41:20.848045+02:00 jdbc[13]: exception
 org.h2.jdbc.JdbcSQLSyntaxErrorException: Syntax error in SQL statement "[*]USERS"; expected "UPDATE"; SQL statement:
 USERS [42001-232]
+2025-07-23 13:33:04.392899+02:00 jdbc[13]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Syntax error in SQL statement "[*]DELET FROM USERS"; expected "DELETE, DROP"; SQL statement:
+DELET FROM USERS [42001-232]
