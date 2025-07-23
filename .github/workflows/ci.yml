@@ -41,7 +41,7 @@ jobs:
       # 🧪 Run backend unit & integration tests
       - name: Run backend unit & integration tests
         working-directory: calendar-app
-        run: mvn verify
+        run: mvn test -Dtest=**.event.*Test,**.eventuser.*Test,**.user.*Test
 
       # 🧪 Run frontend tests
       - name: Run frontend tests
@@ -59,6 +59,13 @@ jobs:
         run: |
           nohup mvn spring-boot:run > spring.log 2>&1 &
           echo $! > spring.pid
+
+      # Start the react frontend server in the background
+      - name: Start React frontend server in background
+        working-directory: calendar-app/src/main/resources/static/react-frontend
+        run: |
+          nohup npm start > react.log 2>&1 &
+          echo $! > react.pid
 
       # 🎭 Run Playwright System tests (Java)
       - name: Run Playwright System tests
