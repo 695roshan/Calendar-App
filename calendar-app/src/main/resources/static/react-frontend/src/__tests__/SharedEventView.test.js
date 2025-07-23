@@ -79,18 +79,17 @@ describe('SharedEventView', () => {
   };
 
   beforeEach(() => {
-    // Setup default mocks for API services
+    jest.clearAllMocks();
     mockApi.eventService = {
       getEventByShareToken: jest.fn().mockResolvedValue(mockSharedEvent)
     };
-    
     mockApi.eventUserService = {
       getEventCollaborators: jest.fn().mockResolvedValue(mockCollaborators),
       addCollaborator: jest.fn().mockResolvedValue({})
     };
-
-    // Clear all mocks
-    jest.clearAllMocks();
+    mockApi.authService = {
+      getProfile: jest.fn()
+    };
   });
 
   afterEach(() => {
@@ -666,4 +665,106 @@ describe('SharedEventView', () => {
       expect(screen.getByText('📅 Join Event')).toBeInTheDocument();
     });
   });
+
+  test('renders with missing owner_id and user is not logged in', async () => {
+    const event = { ...mockSharedEvent };
+    delete event.owner_id;
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />, null);
+    await waitFor(() => {
+      expect(screen.getByText('Login to join this event and add it to your calendar')).toBeInTheDocument();
+      expect(screen.getByText('Login')).toBeInTheDocument();
+    });
+  });
+
+  test('renders with missing tag and color', async () => {
+    const event = { ...mockSharedEvent };
+    delete event.tag;
+    delete event.color;
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+      // Should not crash
+      const colorElem = document.querySelector('.event-color-indicator');
+      expect(colorElem).toBeInTheDocument();
+    });
+  });
+
+  test('renders with all optional fields missing', async () => {
+    const event = { ...mockSharedEvent };
+    delete event.tag;
+    delete event.color;
+    delete event.location;
+    delete event.description;
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+      // Should not crash
+      expect(screen.queryByText('Location')).not.toBeInTheDocument();
+      expect(screen.queryByText('Description')).not.toBeInTheDocument();
+    });
+  });
+
+  test('renders with repeat set to null and user not logged in', async () => {
+    const event = { ...mockSharedEvent, repeat: null };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />, null);
+    await waitFor(() => {
+      expect(screen.getByText('Does not repeat')).toBeInTheDocument();
+      expect(screen.getByText('Login')).toBeInTheDocument();
+    });
+  });
+
+  test('renders with invalid owner_id', async () => {
+    const event = { ...mockSharedEvent, owner_id: 'invalid' };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+    });
+  });
+
+  test('renders with event missing all date fields', async () => {
+    const event = { ...mockSharedEvent };
+    delete event.start_date;
+    delete event.end_date;
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+    });
+  });
+
+  test('renders with event missing all fields except event_id and title', async () => {
+    const event = { event_id: 123, title: 'Shared Event' };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+    });
+  });
+
+  test('handles error when loading event owner fails', async () => {
+    const event = { ...mockSharedEvent, owner_id: 1 };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    mockApi.authService.getProfile.mockRejectedValue(new Error('Owner load failed'));
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+      expect(screen.queryByText('Event Owner')).not.toBeInTheDocument();
+    });
+  });
+
+  test('handles error when checking collaborator status fails', async () => {
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(mockSharedEvent);
+    mockApi.eventUserService.getEventCollaborators.mockRejectedValue(new Error('Collaborator check failed'));
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+      expect(screen.getByText('📅 Join Event')).toBeInTheDocument();
+    });
+  });
+  
 });

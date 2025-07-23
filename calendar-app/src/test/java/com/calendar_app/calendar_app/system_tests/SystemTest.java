@@ -34,7 +34,7 @@ public class SystemTest {
         browser = playwright.chromium().launch(
                 new BrowserType.LaunchOptions()
                         .setHeadless(true)
-                        .setSlowMo(50));
+                        .setSlowMo(100));
     }
 
     @AfterAll
@@ -42,8 +42,9 @@ public class SystemTest {
         BrowserContext context = browser.newContext();
         Page page = context.newPage();
         // Make DELETE request using the page's request context
-        page.request().delete("http://localhost:8080/api/events/1");
-        page.request().delete("http://localhost:8080/api/users/1");
+        // page.request().delete("http://localhost:8080/api/events/1");
+        // page.request().delete("http://localhost:8080/api/users/1");
+        // page.request().delete("http://localhost:8080/api/users/2");
         playwright.close();
     }
 
@@ -60,17 +61,17 @@ public class SystemTest {
     }
 
     // Register a new user
-    void registerNewUser() {
+    void registerNewUser(String name, String username, String password) {
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create Account")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).click();
-        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).fill("John Doe");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).fill(name);
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).press("Tab");
-        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).fill("jdoe");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).fill(username);
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).press("Tab");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Password").setExact(true))
-                .fill("johN@d0W");
+                .fill(password);
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Password").setExact(true)).press("Tab");
-        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Confirm Password")).fill("johN@d0W");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Confirm Password")).fill(password);
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create Account")).click();
     }
 
@@ -78,7 +79,7 @@ public class SystemTest {
     void loginUser() {
         // If the user does not exist, register them
         if (page.request().get("http://localhost:8080/api/users/getbyusername/jdoe").status() == 404) {
-            registerNewUser();
+            registerNewUser("John Doe", "jdoe", "johN@d0W");
         } else {
             assertThat(page.locator("#root")).containsText("Welcome back! Please sign in.");
             page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).click();
@@ -128,8 +129,9 @@ public class SystemTest {
         }
         // Delete event if it exists
         page.request().delete("http://localhost:8080/api/events/1");
-        // Delete the user if it exists
+        // Delete the users if it exists
         page.request().delete("http://localhost:8080/api/users/1");
+        page.request().delete("http://localhost:8080/api/users/2");
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Create Account")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Full Name")).fill("John Doe");
@@ -155,7 +157,7 @@ public class SystemTest {
         }
         // If the user does not exist, register them
         if (page.request().get("http://localhost:8080/api/users/getbyusername/jdoe").status() == 404) {
-            registerNewUser();
+            registerNewUser("John Doe", "jdoe", "johN@d0W");
             assertThat(page.locator("h1")).containsText("Calendar");
             assertThat(page.getByTestId("calendar-container")).containsText("🌍 UTC");
             assertThat(page.getByTestId("profile-avatar")).containsText("JD");
@@ -384,13 +386,101 @@ public class SystemTest {
 
     @Test
     void shouldHaveTimezoneSupport() {
+        // log in the user first if hes not already logged in
+        if (page.getByText("Welcome back! Please sign in.").count() == 1) {
+            loginUser();
+        }
+        // if there is no event with the title "test_event", create one
+        if (page.request().get("http://localhost:8080/api/events/getbytitle/test_event").status() == 404) {
+            createAnEvent();
+        }
+        assertThat(page.locator("h1")).containsText("Calendar");
+        assertThat(page.getByTestId("calendar-container")).containsText("🌍 UTC");
+        page.getByTestId("profile-trigger").click();
+        page.getByTestId("view-profile-button").click();
+        page.getByTestId("change-timezone-button").click();
+        page.getByTestId("timezone-select").selectOption("Europe/Berlin");
+        page.getByTestId("update-timezone-button").click();
+        assertThat(page.getByTestId("message")).containsText("Timezone updated successfully!");
+        assertThat(page.getByTestId("user-timezone")).containsText("Timezone: Europe/BerlinChange");
+        page.getByTestId("calendar-button").click();
+        assertThat(page.getByTestId("calendar-container")).containsText("🌍 Europe/Berlin");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Day")).click();
+        assertThat(page.getByTestId("day-view")).containsText("test_event10:00 PM - 11:00 PM");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Week")).click();
+        assertThat(page.getByTestId("week-view")).containsText("test_event10:00 PM - 11:00 PM");
+
+        // Revert timezone to UTC
+        page.getByTestId("profile-trigger").click();
+        page.getByTestId("view-profile-button").click();
+        page.getByTestId("change-timezone-button").click();
+        page.getByTestId("timezone-select").selectOption("UTC");
+        page.getByTestId("update-timezone-button").click();
     }
 
     @Test
     void shouldHaveSharableEvents() {
+        // need 2 different users for this test
+        // First user registration,login and logout
+        if (page.getByText("Welcome back! Please sign in.").count() == 1) {
+            loginUser();
+            page.getByTestId("profile-trigger").click();
+            page.getByTestId("logout-button").click();
+        }
+        // second user registration, login and logout
+        registerNewUser("Jack Sparrow", "jspa", "jacK@sP4");
+        page.getByTestId("profile-trigger").click();
+        page.getByTestId("logout-button").click();
+
+        // log in the first user again
+        loginUser();
+        // if there is no event with the title "test_event", create one
+        if (page.request().get("http://localhost:8080/api/events/getbytitle/test_event").status() == 404) {
+            createAnEvent();
+        }
+
+        page.getByText("test_event").click();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Share")).click();
+        assertThat(page.getByTestId("calendar-container")).containsText("Share Link");
+        assertThat(page.getByTestId("calendar-container")).containsText("Copy");
+        assertThat(page.getByText("John Doe@jdoeTimezone: UTCOwner")).isVisible();
+        page.getByRole(AriaRole.COMBOBOX, new Page.GetByRoleOptions().setName("Enter username to invite")).click();
+        page.getByRole(AriaRole.COMBOBOX, new Page.GetByRoleOptions().setName("Enter username to invite"))
+                .fill("jspa");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Invite")).click();
+        assertThat(page.getByText("Share LinkAnyone with this")).isVisible();
+        assertThat(page.getByTestId("calendar-container")).containsText("John Doe@jdoeTimezone: UTCOwner");
+        assertThat(page.getByTestId("calendar-container"))
+                .containsText("Jack Sparrow@jspaTimezone: UTCCan ViewCan EditRemove");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Done")).click();
+        // log out the first user
+        page.getByTestId("profile-trigger").click();
+        page.getByTestId("logout-button").click();
+        // log in the second user
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).click();
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).fill("jspa");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).press("Tab");
+        page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Password")).fill("jacK@sP4");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Sign In")).click();
+        assertThat(page.getByTestId("month-view")).containsText("test_event👥");
+        page.getByText("test_event👥").click();
+        assertThat(page.getByText("Edit EventView Only👤Event")).isVisible();
+        assertThat(page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Leave Event"))).isVisible();
+        assertThat(page.locator("#modal-title")).containsText("View Only");
+        // delete the event after editing
+        page.request().delete("http://localhost:8080/api/events/1");
     }
 
     @Test
     void shouldBeAbleToFilterEvents() {
+         // log in the user first if hes not already logged in
+        if (page.getByText("Welcome back! Please sign in.").count() == 1) {
+            loginUser();
+        }
+        // if there is no event with the title "test_event", create one
+        if (page.request().get("http://localhost:8080/api/events/getbytitle/test_event").status() == 404) {
+            createAnEvent();
+        }
+        
     }
 }

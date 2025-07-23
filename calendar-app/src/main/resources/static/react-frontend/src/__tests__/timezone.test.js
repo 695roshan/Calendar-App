@@ -294,3 +294,50 @@ describe('Timezone Functionality Verification', () => {
     });
   });
 });
+
+describe('Advanced Timezone Edge Cases', () => {
+  test('handles extreme positive timezone (UTC+14)', () => {
+    const userTimezone = 'Pacific/Kiritimati'; // UTC+14
+    const dateTime = '2025-07-15T12:00:00';
+    const utcResult = convertToUTC(dateTime, userTimezone);
+    expect(utcResult).toBe('2025-07-14T22:00:00'); // 12:00 noon +14 = previous day 22:00 UTC
+  });
+
+  test('handles leap year date conversion', () => {
+    const userTimezone = 'Europe/Berlin';
+    const leapDate = '2024-02-29T23:30:00';
+    const utcResult = convertToUTC(leapDate, userTimezone);
+    expect(utcResult).toMatch(/2024-02-29|2024-03-01/); // Should be valid leap year conversion
+  });
+
+  test('handles DST transition (spring forward)', () => {
+    const userTimezone = 'America/New_York';
+    // DST starts March 9, 2025 at 2:00 AM (clocks go forward to 3:00 AM)
+    const beforeDST = '2025-03-09T01:30:00';
+    const afterDST = '2025-03-09T03:30:00';
+    const utcBefore = convertToUTC(beforeDST, userTimezone);
+    const utcAfter = convertToUTC(afterDST, userTimezone);
+    expect(utcBefore).not.toBe(utcAfter);
+  });
+
+  test('handles DST transition (fall back, ambiguous time)', () => {
+    const userTimezone = 'America/New_York';
+    // DST ends Nov 2, 2025 at 2:00 AM (clocks go back to 1:00 AM)
+    const ambiguousTime = '2025-11-02T01:30:00';
+    const utcAmbiguous = convertToUTC(ambiguousTime, userTimezone);
+    expect(utcAmbiguous).toMatch(/2025-11-02T05:30:00|2025-11-02T06:30:00/);
+  });
+
+  test('formats date in timezone with locale options', () => {
+    const utcDate = '2025-07-15T12:00:00';
+    const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+    const result = formatDateInTimezone(utcDate, 'fr-FR', options);
+    expect(typeof result).toBe('string');
+    expect(result.length).toBeGreaterThan(0);
+  });
+
+  test('handles invalid/bizarre timezone string', () => {
+    const offset = getTimezoneOffset('Mars/Phobos');
+    expect(typeof offset).toBe('number');
+  });
+});

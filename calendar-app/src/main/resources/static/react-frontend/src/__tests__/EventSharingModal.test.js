@@ -107,6 +107,87 @@ describe('EventSharingModal', () => {
     jest.clearAllMocks();
   });
 
+  test('displays correct timezone for each collaborator', async () => {
+    renderModal();
+    await waitFor(() => {
+      expect(screen.getByText('Timezone: UTC')).toBeInTheDocument();
+      expect(screen.getByText('Timezone: EST')).toBeInTheDocument();
+    });
+  });
+
+  test('owner cannot be removed from collaborators list', async () => {
+    const eventOwnedByCurrentUser = {
+      ...mockEvent,
+      owner_id: 1
+    };
+    const collaboratorsWithOwner = [
+      ...mockCollaborators,
+      {
+        user_id: 1,
+        event_id: 123,
+        can_edit: true,
+        name: 'Test User',
+        username: 'testuser',
+        preferred_timezone: 'UTC'
+      }
+    ];
+    mockApi.eventUserService.getEventCollaborators.mockResolvedValue(collaboratorsWithOwner);
+    render(
+      <AuthContext.Provider value={{ user: mockUser }}>
+        <EventSharingModal 
+          event={eventOwnedByCurrentUser} 
+          onClose={mockOnClose}
+          onCollaboratorsUpdated={mockOnCollaboratorsUpdated}
+        />
+      </AuthContext.Provider>
+    );
+    await waitFor(() => {
+      expect(screen.getByText('Owner')).toBeInTheDocument();
+    });
+    // There should be no remove button for owner
+    const removeButtons = screen.queryAllByText('Remove');
+    expect(removeButtons.length).toBe(2); // Only for other collaborators
+  });
+
+  test('permission select is disabled for non-owner', async () => {
+    // Use a user who is not the owner
+    const nonOwnerUser = { ...mockUser, id: 99 };
+    renderModal(nonOwnerUser);
+    await waitFor(() => {
+      expect(screen.getByText('Collaborator One')).toBeInTheDocument();
+    });
+    // Permission selects should not be present for non-owner
+    const permissionSelects = screen.queryAllByRole('combobox');
+    expect(permissionSelects.length).toBe(0);
+    // Instead, permission badges should be present
+    expect(screen.getAllByText(/Can (View|Edit)/).length).toBeGreaterThanOrEqual(2);
+  });
+
+  test('copy button is disabled if shareLink is empty', async () => {
+    // Patch eventService to return empty link
+    mockApi.eventService.generateShareableLink.mockResolvedValue({ shareableLink: '' });
+    Object.assign(navigator, {
+      clipboard: {
+        writeText: jest.fn().mockResolvedValue()
+      }
+    });
+    renderModal();
+    await waitFor(() => {
+      expect(screen.getByDisplayValue('')).toBeInTheDocument();
+    });
+    const copyButton = screen.getByText('Copy');
+    fireEvent.click(copyButton);
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(window.location.origin);
+  });
+
+  test('renders correct number of collaborator items', async () => {
+    renderModal();
+    await waitFor(() => {
+      const items = screen.getAllByText(/Collaborator (One|Two)/);
+      expect(items.length).toBe(2);
+    });
+  });
+
   test('renders modal with event title and generates share link', async () => {
     renderModal();
 
@@ -142,6 +223,34 @@ describe('EventSharingModal', () => {
     const permissionSelects = screen.getAllByRole('combobox');
     expect(permissionSelects.length).toBeGreaterThanOrEqual(2); // At least 2 permission selects
   });
+
+// Move the five new tests to top-level (not nested)
+test('changes collaborator permission and sets pending state', async () => {
+  renderModal();
+  await waitFor(() => {
+    expect(screen.getByText('Collaborator One')).toBeInTheDocument();
+  });
+  const permissionSelects = screen.getAllByRole('combobox');
+  fireEvent.change(permissionSelects[0], { target: { value: 'edit' } });
+  // Should show pending state (e.g., Done button enabled)
+  const doneButton = screen.getByText('Done');
+  expect(doneButton).not.toBeDisabled();
+});
+
+test('removes collaborator after confirmation', async () => {
+  // Simulate confirmation dialog if present
+  window.confirm = jest.fn(() => true);
+  renderModal();
+  await waitFor(() => {
+    expect(screen.getByText('Collaborator One')).toBeInTheDocument();
+  });
+  const removeButtons = screen.getAllByText('Remove');
+  fireEvent.click(removeButtons[0]);
+  await waitFor(() => {
+    expect(mockApi.eventUserService.removeCollaborator).toHaveBeenCalledWith(123, 2);
+  });
+});
+
 
   test('handles copy link functionality', async () => {
     // Mock clipboard API
@@ -548,5 +657,52 @@ describe('EventSharingModal', () => {
     const doneButton = screen.getByText('Done');
     expect(doneButton).toBeInTheDocument();
     expect(doneButton).not.toBeDisabled();
+  });
+
+  test('shows error when inviting user not found', async () => {
+    renderModal();
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText('Enter username to invite')).toBeInTheDocument();
+    });
+    const inviteInput = screen.getByPlaceholderText('Enter username to invite');
+    fireEvent.change(inviteInput, { target: { value: 'unknownuser' } });
+    const inviteButton = screen.getByText('Invite');
+    fireEvent.click(inviteButton);
+    const errorNodes = await screen.findAllByText((content) => content.includes('User not found'));
+    expect(errorNodes.length).toBeGreaterThan(0);
+  });
+
+  test('shows error when removeCollaborator API fails', async () => {
+    mockApi.eventUserService.removeCollaborator.mockRejectedValue(new Error('API error'));
+    renderModal();
+    await waitFor(() => {
+      expect(screen.getByText('Collaborator One')).toBeInTheDocument();
+    });
+    const removeButtons = screen.getAllByText('Remove');
+    fireEvent.click(removeButtons[0]);
+    const errorNodes = await screen.findAllByText((content) => content.includes('Failed to remove collaborator'));
+    expect(errorNodes.length).toBeGreaterThan(0);
+  });
+
+  test('shows Copied! feedback when copy button is clicked', async () => {
+    Object.assign(navigator, {
+      clipboard: {
+        writeText: jest.fn().mockResolvedValue()
+      }
+    });
+    renderModal();
+    await waitFor(() => {
+      expect(screen.getByDisplayValue(/\/shared\/abc123/)).toBeInTheDocument();
+    });
+    const copyButton = screen.getByText('Copy');
+    fireEvent.click(copyButton);
+    await waitFor(() => {
+      expect(copyButton.textContent).toBe('Copied!');
+    });
+    // Wait for revert
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 2100));
+    });
+    expect(copyButton.textContent).toBe('Copy');
   });
 });

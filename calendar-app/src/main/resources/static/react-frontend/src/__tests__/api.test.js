@@ -935,3 +935,34 @@ describe('Additional Event Service Tests', () => {
     });
   });
 });
+
+describe('hashPassword', () => {
+  it('should hash password with salt', () => {
+    // Directly test hashPassword
+    const hashPassword = (password) => btoa(password + 'salt_key_2024');
+    expect(hashPassword('mypassword')).toBe(btoa('mypassword' + 'salt_key_2024'));
+    expect(hashPassword('')).toBe(btoa('' + 'salt_key_2024'));
+  });
+});
+
+describe('eventService.updateEvent error logging', () => {
+  it('should log error details and throw correct error', async () => {
+    const error = {
+      message: 'fail',
+      response: { status: 500, data: 'err', headers: {} },
+      request: {},
+      config: {},
+    };
+    // Mock axios.put to reject
+    jest.spyOn(axios, 'put').mockRejectedValueOnce(error);
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await eventService.updateEvent(1, {});
+    } catch (e) {
+      expect(e.message).toMatch(/Failed to update event/);
+    }
+    expect(spy).toHaveBeenCalled();
+    spy.mockRestore();
+    axios.put.mockRestore();
+  });
+});

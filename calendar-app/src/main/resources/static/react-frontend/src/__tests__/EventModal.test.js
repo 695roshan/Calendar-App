@@ -210,6 +210,29 @@ describe('EventModal Component', () => {
       
       expect(screen.getByLabelText('All Day Event')).toBeChecked();
     });
+
+    test('toggles all-day event and converts date formats correctly', () => {
+      const event = {
+        event_id: 2,
+        title: 'All Day Toggle',
+        start_date: '2025-07-14T09:00:00',
+        end_date: '2025-07-14T10:00:00',
+        description: '',
+        is_all_day: false,
+        color: '#6b73ff',
+        owner_id: 1
+      };
+      render(<EventModal {...defaultProps} event={event} />);
+      const allDayCheckbox = screen.getByLabelText('All Day Event');
+      // Toggle on
+      fireEvent.click(allDayCheckbox);
+      expect(screen.getByLabelText('Start Date')).toHaveValue('2025-07-14');
+      expect(screen.getByLabelText('End Date')).toHaveValue('2025-07-14');
+      // Toggle off
+      fireEvent.click(allDayCheckbox);
+      expect(screen.getByLabelText('Start Date & Time')).toHaveValue('2025-07-14T09:00');
+      expect(screen.getByLabelText('End Date & Time')).toHaveValue('2025-07-14T10:00');
+    });
   });
 
   describe('Form Interactions', () => {
@@ -350,6 +373,7 @@ describe('EventModal Component', () => {
       
       expect(onClose).not.toHaveBeenCalled();
     });
+
   });
 
   describe('Form Submission', () => {

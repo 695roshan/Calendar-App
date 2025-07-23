@@ -157,4 +157,72 @@ describe('LoginRegister Component', () => {
       expect(screen.getByText('Incorrect password. Please try again.')).toBeInTheDocument();
     });
   });
+
+  test('shows error when name is missing on registration', async () => {
+    renderWithProviders(<LoginRegister />);
+    fireEvent.click(screen.getByText('Create Account'));
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Name is required')).toBeInTheDocument();
+    });
+  });
+
+  test('shows error when name is too short on registration', async () => {
+    renderWithProviders(<LoginRegister />);
+    fireEvent.click(screen.getByText('Create Account'));
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'A' } });
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Name must be at least 2 characters')).toBeInTheDocument();
+    });
+  });
+
+  test('clears error when user starts typing in name field', async () => {
+    renderWithProviders(<LoginRegister />);
+    fireEvent.click(screen.getByText('Create Account'));
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Name is required')).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'John' } });
+    expect(screen.queryByText('Name is required')).not.toBeInTheDocument();
+  });
+
+  test('shows error when passwords do not match on registration', async () => {
+    renderWithProviders(<LoginRegister />);
+    fireEvent.click(screen.getByText('Create Account'));
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'Password123' } });
+    fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: 'Password321' } });
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
+    });
+  });
+
+  test('shows error when timezone is not selected on registration', async () => {
+    renderWithProviders(<LoginRegister />);
+    fireEvent.click(screen.getByText('Create Account'));
+    fireEvent.change(screen.getByLabelText(/preferred timezone/i), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await waitFor(() => {
+      expect(screen.getByText('Please select a timezone')).toBeInTheDocument();
+    });
+  });
+
+  test('shows success message on successful registration', async () => {
+    authService.register.mockResolvedValue({ user: { id: 2, name: 'New User', username: 'newuser', preferred_timezone: 'UTC' }, token: 'mock-token' });
+    renderWithProviders(<LoginRegister />);
+    fireEvent.click(screen.getByText('Create Account'));
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'New User' } });
+    fireEvent.change(screen.getByLabelText(/username/i), { target: { value: 'newuser' } });
+    fireEvent.change(screen.getByLabelText(/^password$/i), { target: { value: 'Password123' } });
+    fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: 'Password123' } });
+    fireEvent.change(screen.getByLabelText(/preferred timezone/i), { target: { value: 'UTC' } });
+    fireEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await waitFor(() => {
+      expect(authService.register).toHaveBeenCalled();
+      expect(screen.getByText('Registration successful!')).toBeInTheDocument();
+    });
+  });
 });
