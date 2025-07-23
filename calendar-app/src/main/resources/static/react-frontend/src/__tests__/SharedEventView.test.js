@@ -350,4 +350,320 @@ describe('SharedEventView', () => {
       expect(screen.getByText(/Duration:/)).toBeInTheDocument();
     });
   });
+
+  test('renders gracefully with missing description, location, and tag', async () => {
+    const event = { ...mockSharedEvent, description: '', location: '', tag: '' };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+      // Should not crash, and should show placeholders or nothing
+      expect(screen.queryByText('This is a shared event')).not.toBeInTheDocument();
+      expect(screen.queryByText('Conference Room A')).not.toBeInTheDocument();
+    });
+  });
+
+  test('renders with only start date (no end date)', async () => {
+    const event = { ...mockSharedEvent };
+    delete event.end_date;
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+      // Should show start date and not crash
+      expect(screen.getByText(/2025/)).toBeInTheDocument();
+    });
+  });
+
+  test('renders color indicator', async () => {
+    const event = { ...mockSharedEvent, color: '#e74c3c' };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      // Should render color indicator (check for style)
+      const colorElem = document.querySelector('.event-color-indicator');
+      expect(colorElem).toHaveStyle('background-color: #e74c3c');
+    });
+  });
+
+  test('renders tag indicator', async () => {
+    const event = { ...mockSharedEvent, tag: 'work' };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('work')).toBeInTheDocument();
+    });
+  });
+
+  test('join button is disabled when joining', async () => {
+    mockApi.eventUserService.getEventCollaborators.mockResolvedValue([
+      { user_id: 1, event_id: 123, can_edit: true }
+    ]);
+    mockApi.eventUserService.addCollaborator.mockImplementation(
+      () => new Promise(resolve => setTimeout(resolve, 100))
+    );
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('📅 Join Event')).toBeInTheDocument();
+    });
+    const joinButton = screen.getByText('📅 Join Event');
+    fireEvent.click(joinButton);
+    expect(joinButton).toBeDisabled();
+  });
+
+  test('main section is accessible by container class', async () => {
+  renderWithRouter(<SharedEventView />);
+  await waitFor(() => {
+    const mainSection = document.querySelector('.shared-event-container');
+    expect(mainSection).toBeInTheDocument();
+  });
+});
+
+  test('renders error when event is missing', async () => {
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(null);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('Event Not Found')).toBeInTheDocument();
+    });
+  });
+
+  test('renders without crashing when owner is missing', async () => {
+    const event = { ...mockSharedEvent, owner_id: null };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+    });
+  });
+
+  test('renders join button when collaborators API returns empty array', async () => {
+    mockApi.eventUserService.getEventCollaborators.mockResolvedValue([]);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('📅 Join Event')).toBeInTheDocument();
+    });
+  });
+
+  test('renders gracefully with invalid date formats', async () => {
+    const event = { ...mockSharedEvent, start_date: 'invalid', end_date: 'invalid' };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+    });
+  });
+
+  test('renders with no color or tag', async () => {
+    const event = { ...mockSharedEvent, color: '', tag: '' };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+    });
+  });
+
+  test('clicks View in Calendar button', async () => {
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('View in Calendar')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('View in Calendar'));
+    // No navigation assertion, just coverage for click
+  });
+
+  test('clicks Go to Calendar button on error', async () => {
+    mockApi.eventService.getEventByShareToken.mockRejectedValue(new Error('Event not found'));
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('Go to Calendar')).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText('Go to Calendar'));
+    // No navigation assertion, just coverage for click
+  });
+
+  test('renders correctly when event.owner_id is undefined', async () => {
+    const event = { ...mockSharedEvent };
+    delete event.owner_id;
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+    });
+  });
+
+  test('renders correctly when event.owner_id does not match any known user', async () => {
+    const event = { ...mockSharedEvent, owner_id: 9999 };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+    });
+  });
+
+  test('renders repeat section with unexpected value', async () => {
+    const event = { ...mockSharedEvent, repeat: 'UNKNOWN_REPEAT' };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('Does not repeat')).toBeInTheDocument();
+    });
+  });
+
+  test('renders location section when location is missing', async () => {
+    const event = { ...mockSharedEvent };
+    delete event.location;
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.queryByText('Location')).not.toBeInTheDocument();
+    });
+  });
+
+  test('renders location section when location is empty', async () => {
+    const event = { ...mockSharedEvent, location: '' };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.queryByText('Location')).not.toBeInTheDocument();
+    });
+  });
+
+  test('renders description section when description is missing', async () => {
+    const event = { ...mockSharedEvent };
+    delete event.description;
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.queryByText('Description')).not.toBeInTheDocument();
+    });
+  });
+
+  test('renders description section when description is empty', async () => {
+    const event = { ...mockSharedEvent, description: '' };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.queryByText('Description')).not.toBeInTheDocument();
+    });
+  });
+
+  test('renders error when event is undefined', async () => {
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(undefined);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('Event Not Found')).toBeInTheDocument();
+    });
+  });
+
+  test('renders repeat section when repeat is missing', async () => {
+    const event = { ...mockSharedEvent };
+    delete event.repeat;
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('Does not repeat')).toBeInTheDocument();
+    });
+  });
+
+  test('renders repeat section when repeat is null', async () => {
+    const event = { ...mockSharedEvent, repeat: null };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('Does not repeat')).toBeInTheDocument();
+    });
+  });
+
+  test('renders location section when location is null', async () => {
+    const event = { ...mockSharedEvent, location: null };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.queryByText('Location')).not.toBeInTheDocument();
+    });
+  });
+
+  test('renders description section when description is null', async () => {
+    const event = { ...mockSharedEvent, description: null };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.queryByText('Description')).not.toBeInTheDocument();
+    });
+  });
+
+  test('renders color indicator when color is null', async () => {
+    const event = { ...mockSharedEvent, color: null };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      const colorElem = document.querySelector('.event-color-indicator');
+      expect(colorElem).toBeInTheDocument();
+    });
+  });
+
+  test('renders tag indicator when tag is null', async () => {
+    const event = { ...mockSharedEvent, tag: null };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      // Should not throw, but tag badge should not be present
+      expect(screen.queryByText('null')).not.toBeInTheDocument();
+    });
+  });
+
+  test('renders with missing start_date', async () => {
+    const event = { ...mockSharedEvent };
+    delete event.start_date;
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+    });
+  });
+
+  test('renders with missing end_date', async () => {
+    const event = { ...mockSharedEvent };
+    delete event.end_date;
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+    });
+  });
+
+  test('renders error when collaborators API throws', async () => {
+    mockApi.eventUserService.getEventCollaborators.mockRejectedValue(new Error('API Error'));
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('This is a shared event')).toBeInTheDocument();
+    });
+  });
+
+  test('renders error when collaborators API returns null', async () => {
+    mockApi.eventUserService.getEventCollaborators.mockResolvedValue(null);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('📅 Join Event')).toBeInTheDocument();
+    });
+  });
+
+  test('renders correctly when owner_id is falsy', async () => {
+    const event = { ...mockSharedEvent, owner_id: 0 };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Shared Event');
+    });
+  });
+
+  test('renders correctly when user is present but not in collaborators and event is not joinable', async () => {
+    mockApi.eventUserService.getEventCollaborators.mockResolvedValue([]);
+    const event = { ...mockSharedEvent, owner_id: 3 };
+    mockApi.eventService.getEventByShareToken.mockResolvedValue(event);
+    renderWithRouter(<SharedEventView />);
+    await waitFor(() => {
+      expect(screen.getByText('📅 Join Event')).toBeInTheDocument();
+    });
+  });
 });
