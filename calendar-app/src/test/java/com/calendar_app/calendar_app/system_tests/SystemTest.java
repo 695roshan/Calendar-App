@@ -17,6 +17,10 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.AriaRole;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.regex.Pattern;
+
 public class SystemTest {
 
     // Shared between all tests in this class.
@@ -26,6 +30,9 @@ public class SystemTest {
     // New instance for each test method.
     BrowserContext context;
     Page page;
+
+    // Get current system date in the format "yyyy-MM-dd"
+    String today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"));
 
     @BeforeAll
     static void launchBrowser() {
@@ -42,9 +49,9 @@ public class SystemTest {
         BrowserContext context = browser.newContext();
         Page page = context.newPage();
         // Make DELETE request using the page's request context
-        // page.request().delete("http://localhost:8080/api/events/1");
-        // page.request().delete("http://localhost:8080/api/users/1");
-        // page.request().delete("http://localhost:8080/api/users/2");
+        page.request().delete("http://localhost:8080/api/events/1");
+        page.request().delete("http://localhost:8080/api/users/1");
+        page.request().delete("http://localhost:8080/api/users/2");
         playwright.close();
     }
 
@@ -97,10 +104,10 @@ public class SystemTest {
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Event Title")).fill("test_event");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time"))
-                .fill("2025-07-23T20:00");
+                .fill(today + "T20:00");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time"))
-                .fill("2025-07-23T21:00");
+                .fill(today + "T21:00");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description")).fill("event description");
         page.locator("select[name=\"tag\"]").selectOption("university");
@@ -178,7 +185,7 @@ public class SystemTest {
 
     @Test
     void shouldAllowUserLogOut() {
-        // log in the user first if hes not already logged in
+        // log in the user first if he's not already logged in
         if (page.getByText("Welcome back! Please sign in.").count() == 1) {
             loginUser();
         }
@@ -191,7 +198,7 @@ public class SystemTest {
 
     @Test
     void shouldChangePassword() {
-        // log in the user first if hes not already logged in
+        // log in the user first if he's not already logged in
         if (page.getByText("Welcome back! Please sign in.").count() == 1) {
             loginUser();
         }
@@ -221,10 +228,11 @@ public class SystemTest {
 
     @Test
     void shouldCreateEvent() {
-        // log in the user first if hes not already logged in
+        // log in the user first if he's not already logged in
         if (page.getByText("Welcome back! Please sign in.").count() == 1) {
             loginUser();
         }
+        // delete any existing event with ID 1
         page.request().delete("http://localhost:8080/api/events/1");
         assertThat(page.locator("h1")).containsText("Calendar");
         page.getByTestId("month-view").locator("div").filter(new Locator.FilterOptions().setHasText("23")).nth(3)
@@ -232,10 +240,10 @@ public class SystemTest {
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Event Title")).fill("test_event");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time"))
-                .fill("2025-07-23T20:00");
+                .fill(today + "T20:00");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time"))
-                .fill("2025-07-23T21:00");
+                .fill(today + "T21:00");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description")).fill("event description");
         page.locator("select[name=\"tag\"]").selectOption("university");
@@ -251,7 +259,7 @@ public class SystemTest {
 
     @Test
     void shouldHaveMonthlyWeeklyDailyView() {
-        // log in the user first if hes not already logged in
+        // log in the user first if he's not already logged in
         if (page.getByText("Welcome back! Please sign in.").count() == 1) {
             loginUser();
         }
@@ -270,7 +278,7 @@ public class SystemTest {
 
     @Test
     void shouldBeAbleToEditEvent() {
-        // log in the user first if hes not already logged in
+        // log in the user first if he's not already logged in
         if (page.getByText("Welcome back! Please sign in.").count() == 1) {
             loginUser();
         }
@@ -282,10 +290,10 @@ public class SystemTest {
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Event Title")).fill("updated_event");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time"))
-                .fill("2025-07-23T21:00");
+                .fill(today + "T21:00");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time"))
-                .fill("2025-07-23T21:30");
+                .fill(today + "T21:30");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description"))
                 .fill("event description UPDATED");
@@ -302,7 +310,7 @@ public class SystemTest {
 
     @Test
     void shouldBeAbleToDeleteEvent() {
-        // log in the user first if hes not already logged in
+        // log in the user first if he's not already logged in
         if (page.getByText("Welcome back! Please sign in.").count() == 1) {
             loginUser();
         }
@@ -323,7 +331,7 @@ public class SystemTest {
 
     @Test
     void shouldBeAbleToHaveRecurringEvents() {
-        // log in the user first if hes not already logged in
+        // log in the user first if he's not already logged in
         if (page.getByText("Welcome back! Please sign in.").count() == 1) {
             loginUser();
         }
@@ -334,10 +342,10 @@ public class SystemTest {
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Event Title")).fill("test_event");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time"))
-                .fill("2025-07-23T20:00");
+                .fill(today + "T20:00");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time"))
-                .fill("2025-07-23T21:00");
+                .fill(today + "T21:00");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description")).fill("event description");
         page.locator("select[name=\"repeat\"]").selectOption("DAILY");
@@ -352,7 +360,7 @@ public class SystemTest {
 
     @Test
     void shouldHaveAllDayEvents() {
-        // log in the user first if hes not already logged in
+        // log in the user first if he's not already logged in
         if (page.getByText("Welcome back! Please sign in.").count() == 1) {
             loginUser();
         }
@@ -363,10 +371,10 @@ public class SystemTest {
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Event Title")).fill("test_event");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Start Date & Time"))
-                .fill("2025-07-23T20:00");
+                .fill(today + "T20:00");
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("End Date & Time"))
-                .fill("2025-07-23T21:00");
+                .fill(today + "T21:00");
         page.getByRole(AriaRole.CHECKBOX, new Page.GetByRoleOptions().setName("All Day Event")).check();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description")).click();
         page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Description")).fill("event description");
@@ -469,11 +477,14 @@ public class SystemTest {
         assertThat(page.locator("#modal-title")).containsText("View Only");
         // delete the event after editing
         page.request().delete("http://localhost:8080/api/events/1");
+        // delete the users after testing
+        page.request().delete("http://localhost:8080/api/users/1");
+        page.request().delete("http://localhost:8080/api/users/2");
     }
 
     @Test
     void shouldBeAbleToFilterEvents() {
-         // log in the user first if hes not already logged in
+        // log in the user first if he's not already logged in
         if (page.getByText("Welcome back! Please sign in.").count() == 1) {
             loginUser();
         }
@@ -481,6 +492,44 @@ public class SystemTest {
         if (page.request().get("http://localhost:8080/api/events/getbytitle/test_event").status() == 404) {
             createAnEvent();
         }
-        
+        page.locator("div")
+                .filter(new Locator.FilterOptions()
+                        .setHasText(Pattern.compile("^Sharing:All EventsMy EventsShared Events$")))
+                .getByRole(AriaRole.COMBOBOX).selectOption("owned");
+        page.locator("div")
+                .filter(new Locator.FilterOptions()
+                        .setHasText(Pattern.compile("^Sharing:All EventsMy EventsShared Events$")))
+                .getByRole(AriaRole.COMBOBOX).selectOption("shared");
+        assertThat(page.getByTitle("test_event")).not().isVisible();
+        page.locator("div")
+                .filter(new Locator.FilterOptions()
+                        .setHasText(Pattern.compile("^Sharing:All EventsMy EventsShared Events$")))
+                .getByRole(AriaRole.COMBOBOX).selectOption("owned");
+        assertThat(page.getByTitle("test_event")).isVisible();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("All Tags ▼")).click();
+        page.locator("div").filter(new Locator.FilterOptions().setHasText(Pattern.compile("^Personal$"))).click();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("selected ▼")).click();
+        page.locator("div").filter(new Locator.FilterOptions().setHasText(Pattern.compile("^Work$"))).click();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("selected ▼")).click();
+        page.getByText("University").click();
+        assertThat(page.getByTestId("month-view")).containsText("test_event");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("All Colors ▼")).click();
+        page.locator("div:nth-child(4)").first().click();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("1 selected ▼")).click();
+        assertThat(page.getByTestId("month-view")).containsText("test_event");
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("1 selected ▼")).click();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("All Types ▼")).click();
+        page.locator("div").filter(new Locator.FilterOptions().setHasText(Pattern.compile("^No Repeat$"))).click();
+        assertThat(page.getByTestId("calendar-container")).containsText("1 selected");
+        page.locator("div").filter(new Locator.FilterOptions().setHasText(Pattern.compile("^Repeat:1 selected▼$")))
+                .getByRole(AriaRole.BUTTON).click();
+        page.locator("div").filter(new Locator.FilterOptions().setHasText(Pattern.compile("^Daily$"))).click();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("2 selected ▼")).click();
+        page.getByText("No Repeat").click();
+        page.getByLabel("All Day:").selectOption("normal");
+        page.getByLabel("All Day:").selectOption("allDay");
+        //clear all filters
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Clear")).click();
+        assertThat(page.getByTestId("month-view")).containsText("test_event");
     }
 }
