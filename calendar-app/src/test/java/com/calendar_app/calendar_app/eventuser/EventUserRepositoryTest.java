@@ -66,7 +66,7 @@ class EventUserRepositoryTest {
     void testFindByEventIdAndUserId() {
         // Arrange
         EventUser expectedEventUser = new EventUser(1, 1, true);
-        
+
         when(jdbcClient.sql("SELECT * FROM event_users WHERE event_id = :eventId AND user_id = :userId")).thenReturn(statementSpec);
         when(statementSpec.param("eventId", 1)).thenReturn(statementSpec);
         when(statementSpec.param("userId", 1)).thenReturn(statementSpec);

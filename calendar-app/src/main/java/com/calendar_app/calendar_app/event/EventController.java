@@ -38,7 +38,6 @@ public class EventController {
     void create(@RequestBody Event event) {
         // Create the event
         eventRepository.create(event);
-        
         // Automatically create owner relationship in event_users table
         if (event.owner_id() != null) {
             EventUser ownerRelationship = new EventUser(
@@ -124,13 +123,10 @@ public class EventController {
         if (event.isEmpty()) {
             throw new EventNotFoundException();
         }
-        
         // Generate a shareable token (in production, use proper token generation)
         String shareToken = java.util.Base64.getEncoder()
             .encodeToString((event_id + ":" + System.currentTimeMillis()).getBytes());
-        
         String shareableLink = String.format("/calendar/shared/%s", shareToken);
-        
         return Map.of(
             "shareToken", shareToken,
             "shareableLink", shareableLink,
@@ -145,7 +141,6 @@ public class EventController {
             String decoded = new String(java.util.Base64.getDecoder().decode(shareToken));
             String[] parts = decoded.split(":");
             Integer eventId = Integer.parseInt(parts[0]);
-            
             Optional<Event> event = eventRepository.findByEventId(eventId);
             if (event.isEmpty()) {
                 throw new EventNotFoundException();

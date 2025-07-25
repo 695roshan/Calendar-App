@@ -179,7 +179,6 @@ class EventUserControllerTest {
         // This test should pass because the validation happens before the HTTP request
         // We can't actually send invalid data through the REST endpoint due to model validation
         // So we test that the model validation works properly
-        
         // This will throw an exception during EventUser creation, not during HTTP processing
         try {
             new EventUser(-1, 1, true);

@@ -18,10 +18,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EventControllerIntTest {
-    
+
     @LocalServerPort
     private int randomServerPort;
-    
+
     @Autowired
     private TestRestTemplate restTemplate;
 
@@ -32,7 +32,7 @@ class EventControllerIntTest {
         baseUrl = "http://localhost:" + randomServerPort + "/api/events";
     }
 
-    //Find all events and delete them
+    // Find all events and delete them
     @AfterEach
     void cleanUp() {
         ResponseEntity<Event[]> response = restTemplate.getForEntity(baseUrl, Event[].class);
@@ -44,8 +44,7 @@ class EventControllerIntTest {
         }
     }
 
-    void createSomeEvents()
-    {
+    void createSomeEvents() {
         // Create some events for testing
         Event testEvent1 = new Event(101,
                 1,
@@ -70,9 +69,9 @@ class EventControllerIntTest {
                 false,
                 "#ffe2e4");
 
-        ResponseEntity<Void> postResponse1= restTemplate.postForEntity(baseUrl, testEvent1, Void.class);
-        ResponseEntity<Void> postResponse2= restTemplate.postForEntity(baseUrl, testEvent2, Void.class);
-        
+        ResponseEntity<Void> postResponse1 = restTemplate.postForEntity(baseUrl, testEvent1, Void.class);
+        ResponseEntity<Void> postResponse2 = restTemplate.postForEntity(baseUrl, testEvent2, Void.class);
+
         assertThat(postResponse1.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(postResponse2.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     }
@@ -91,12 +90,12 @@ class EventControllerIntTest {
                 false,
                 "#fde2e4");
 
-        ResponseEntity<Void> postResponse= restTemplate.postForEntity(baseUrl, testEvent, Void.class);
+        ResponseEntity<Void> postResponse = restTemplate.postForEntity(baseUrl, testEvent, Void.class);
         assertThat(postResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
     }
 
     @Test
-    void testFindAllEvents(){
+    void testFindAllEvents() {
         // Create some events for testing
         createSomeEvents();
         ResponseEntity<Event[]> getResponse = restTemplate.getForEntity(baseUrl, Event[].class);
@@ -108,8 +107,8 @@ class EventControllerIntTest {
     @Test
     void testFindByEventId() {
         // Create some events for testing
-        createSomeEvents();        
-        ResponseEntity<Event> getResponse = restTemplate.getForEntity(baseUrl+"/101", Event.class);
+        createSomeEvents();
+        ResponseEntity<Event> getResponse = restTemplate.getForEntity(baseUrl + "/101", Event.class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(getResponse.getBody().title()).isEqualTo("Test Event 1");
     }
@@ -118,7 +117,7 @@ class EventControllerIntTest {
     void testGetLastEventId() {
         // Create some events for testing
         createSomeEvents();
-        ResponseEntity<Integer> getResponse = restTemplate.getForEntity(baseUrl+"/getlasteventid", Integer.class);
+        ResponseEntity<Integer> getResponse = restTemplate.getForEntity(baseUrl + "/getlasteventid", Integer.class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(getResponse.getBody()).isEqualTo(102);
     }
@@ -139,8 +138,9 @@ class EventControllerIntTest {
     void testFindByTitle() {
         // Create some events for testing
         createSomeEvents();
-        
-        ResponseEntity<Event[]> getResponse = restTemplate.getForEntity(baseUrl + "/getbytitle/Test Event 1", Event[].class);
+
+        ResponseEntity<Event[]> getResponse = restTemplate.getForEntity(baseUrl + "/getbytitle/Test Event 1",
+                Event[].class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(getResponse.getBody()).hasSize(1);
         assertThat(getResponse.getBody()[0].title()).isEqualTo("Test Event 1");
@@ -151,8 +151,9 @@ class EventControllerIntTest {
     void testFindByTitleNotFound() {
         // Create some events for testing
         createSomeEvents();
-        
-        ResponseEntity<String> getResponse = restTemplate.getForEntity(baseUrl + "/getbytitle/Nonexistent Event", String.class);
+
+        ResponseEntity<String> getResponse = restTemplate.getForEntity(baseUrl + "/getbytitle/Nonexistent Event",
+                String.class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
@@ -160,7 +161,7 @@ class EventControllerIntTest {
     void testFindByTag() {
         // Create some events for testing
         createSomeEvents();
-        
+
         ResponseEntity<Event[]> getResponse = restTemplate.getForEntity(baseUrl + "/getbytag/self", Event[].class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(getResponse.getBody()).hasSize(1);
@@ -172,7 +173,7 @@ class EventControllerIntTest {
     void testFindByTagNotFound() {
         // Create some events for testing
         createSomeEvents();
-        
+
         ResponseEntity<String> getResponse = restTemplate.getForEntity(baseUrl + "/getbytag/nonexistent", String.class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
@@ -181,8 +182,9 @@ class EventControllerIntTest {
     void testFindByRecurrence() {
         // Create some events for testing
         createSomeEvents();
-        
-        ResponseEntity<Event[]> getResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/DAILY", Event[].class);
+
+        ResponseEntity<Event[]> getResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/DAILY",
+                Event[].class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(getResponse.getBody()).hasSize(1);
         assertThat(getResponse.getBody()[0].repeat()).isEqualTo(Repeat.DAILY);
@@ -193,8 +195,9 @@ class EventControllerIntTest {
     void testFindByRecurrenceNotFound() {
         // Create some events for testing
         createSomeEvents();
-        
-        ResponseEntity<String> getResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/MONTHLY", String.class);
+
+        ResponseEntity<String> getResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/MONTHLY",
+                String.class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
@@ -202,7 +205,7 @@ class EventControllerIntTest {
     void testUpdateEvent() {
         // Create some events for testing
         createSomeEvents();
-        
+
         // Create updated event
         Event updatedEvent = new Event(101,
                 1,
@@ -215,10 +218,10 @@ class EventControllerIntTest {
                 Repeat.WEEKLY,
                 true,
                 "#ff0000");
-        
+
         // Update the event
         restTemplate.put(baseUrl + "/101", updatedEvent);
-        
+
         // Verify the update
         ResponseEntity<Event> getResponse = restTemplate.getForEntity(baseUrl + "/101", Event.class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -259,14 +262,14 @@ class EventControllerIntTest {
 
         ResponseEntity<Void> weeklyResponse = restTemplate.postForEntity(baseUrl, weeklyEvent, Void.class);
         ResponseEntity<Void> yearlyResponse = restTemplate.postForEntity(baseUrl, yearlyEvent, Void.class);
-        
+
         assertThat(weeklyResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(yearlyResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        
+
         // Verify events were created
         ResponseEntity<Event> weeklyCheck = restTemplate.getForEntity(baseUrl + "/201", Event.class);
         ResponseEntity<Event> yearlyCheck = restTemplate.getForEntity(baseUrl + "/202", Event.class);
-        
+
         assertThat(weeklyCheck.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(yearlyCheck.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(weeklyCheck.getBody().repeat()).isEqualTo(Repeat.WEEKLY);
@@ -289,7 +292,7 @@ class EventControllerIntTest {
 
         ResponseEntity<Void> postResponse = restTemplate.postForEntity(baseUrl, allDayEvent, Void.class);
         assertThat(postResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        
+
         // Verify the all-day event
         ResponseEntity<Event> getResponse = restTemplate.getForEntity(baseUrl + "/301", Event.class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -347,7 +350,7 @@ class EventControllerIntTest {
 
         restTemplate.postForEntity(baseUrl, workEvent1, Void.class);
         restTemplate.postForEntity(baseUrl, workEvent2, Void.class);
-        
+
         // Find all events with 'work' tag
         ResponseEntity<Event[]> getResponse = restTemplate.getForEntity(baseUrl + "/getbytag/work", Event[].class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -372,7 +375,7 @@ class EventControllerIntTest {
 
         ResponseEntity<Void> postResponse = restTemplate.postForEntity(baseUrl, specialEvent, Void.class);
         assertThat(postResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        
+
         // Verify the event with special characters
         ResponseEntity<Event> getResponse = restTemplate.getForEntity(baseUrl + "/501", Event.class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -386,12 +389,12 @@ class EventControllerIntTest {
                 LocalDateTime.parse("2025-05-22T10:00:00"),
                 LocalDateTime.parse("2025-05-22T11:00:00"),
                 "test", "Location 1", Repeat.NONE, false, "#111111");
-        
+
         Event event2 = new Event(602, 1, "Event 2", "Description 2",
                 LocalDateTime.parse("2025-05-22T12:00:00"),
                 LocalDateTime.parse("2025-05-22T13:00:00"),
                 "test", "Location 2", Repeat.NONE, false, "#222222");
-        
+
         Event event3 = new Event(603, 1, "Event 3", "Description 3",
                 LocalDateTime.parse("2025-05-22T14:00:00"),
                 LocalDateTime.parse("2025-05-22T15:00:00"),
@@ -400,24 +403,24 @@ class EventControllerIntTest {
         restTemplate.postForEntity(baseUrl, event1, Void.class);
         restTemplate.postForEntity(baseUrl, event2, Void.class);
         restTemplate.postForEntity(baseUrl, event3, Void.class);
-        
+
         // Verify all events were created
         ResponseEntity<Event[]> allEvents = restTemplate.getForEntity(baseUrl, Event[].class);
         assertThat(allEvents.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(allEvents.getBody()).hasSize(3);
-        
+
         // Delete middle event
         restTemplate.delete(baseUrl + "/602");
-        
+
         // Verify only 2 events remain
         ResponseEntity<Event[]> remainingEvents = restTemplate.getForEntity(baseUrl, Event[].class);
         assertThat(remainingEvents.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(remainingEvents.getBody()).hasSize(2);
-        
+
         // Verify deleted event is not found
         ResponseEntity<String> deletedEvent = restTemplate.getForEntity(baseUrl + "/602", String.class);
         assertThat(deletedEvent.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        
+
         // Verify other events still exist
         ResponseEntity<Event> event1Check = restTemplate.getForEntity(baseUrl + "/601", Event.class);
         ResponseEntity<Event> event3Check = restTemplate.getForEntity(baseUrl + "/603", Event.class);
@@ -429,7 +432,7 @@ class EventControllerIntTest {
     void testFindByTitleWithSpecialCharacters() {
         Event specialTitleEvent = new Event(701,
                 1,
-                "Meeting-Home-1",  // Use URL-safe special characters
+                "Meeting-Home-1", // Use URL-safe special characters
                 "Event with special characters in title",
                 LocalDateTime.parse("2025-05-23T10:00:00"),
                 LocalDateTime.parse("2025-05-23T11:00:00"),
@@ -440,9 +443,10 @@ class EventControllerIntTest {
                 "#ffcc00");
 
         restTemplate.postForEntity(baseUrl, specialTitleEvent, Void.class);
-        
+
         // Find by title with special characters
-        ResponseEntity<Event[]> getResponse = restTemplate.getForEntity(baseUrl + "/getbytitle/Meeting-Home-1", Event[].class);
+        ResponseEntity<Event[]> getResponse = restTemplate.getForEntity(baseUrl + "/getbytitle/Meeting-Home-1",
+                Event[].class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(getResponse.getBody()).hasSize(1);
         assertThat(getResponse.getBody()[0].title()).isEqualTo("Meeting-Home-1");
@@ -454,17 +458,17 @@ class EventControllerIntTest {
                 LocalDateTime.parse("2025-05-24T10:00:00"),
                 LocalDateTime.parse("2025-05-24T11:00:00"),
                 "personal", "Home", Repeat.NONE, false, "#aaaaaa");
-        
+
         Event dailyEvent = new Event(802, 1, "Daily Task", "Daily recurrence",
                 LocalDateTime.parse("2025-05-24T12:00:00"),
                 LocalDateTime.parse("2025-05-24T13:00:00"),
                 "work", "Office", Repeat.DAILY, false, "#bbbbbb");
-        
+
         Event weeklyEvent = new Event(803, 1, "Weekly Meeting", "Weekly recurrence",
                 LocalDateTime.parse("2025-05-24T14:00:00"),
                 LocalDateTime.parse("2025-05-24T15:00:00"),
                 "work", "Conference Room", Repeat.WEEKLY, false, "#cccccc");
-        
+
         Event yearlyEvent = new Event(804, 1, "Annual Event", "Yearly recurrence",
                 LocalDateTime.parse("2025-05-24T16:00:00"),
                 LocalDateTime.parse("2025-05-24T17:00:00"),
@@ -474,23 +478,27 @@ class EventControllerIntTest {
         restTemplate.postForEntity(baseUrl, dailyEvent, Void.class);
         restTemplate.postForEntity(baseUrl, weeklyEvent, Void.class);
         restTemplate.postForEntity(baseUrl, yearlyEvent, Void.class);
-        
+
         // Test finding by each recurrence type
-        ResponseEntity<Event[]> noneResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/NONE", Event[].class);
-        ResponseEntity<Event[]> dailyResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/DAILY", Event[].class);
-        ResponseEntity<Event[]> weeklyResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/WEEKLY", Event[].class);
-        ResponseEntity<Event[]> yearlyResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/YEARLY", Event[].class);
-        
+        ResponseEntity<Event[]> noneResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/NONE",
+                Event[].class);
+        ResponseEntity<Event[]> dailyResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/DAILY",
+                Event[].class);
+        ResponseEntity<Event[]> weeklyResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/WEEKLY",
+                Event[].class);
+        ResponseEntity<Event[]> yearlyResponse = restTemplate.getForEntity(baseUrl + "/getbyrecurrence/YEARLY",
+                Event[].class);
+
         assertThat(noneResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(dailyResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(weeklyResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(yearlyResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
-        
+
         assertThat(noneResponse.getBody()).hasSize(1);
         assertThat(dailyResponse.getBody()).hasSize(1);
         assertThat(weeklyResponse.getBody()).hasSize(1);
         assertThat(yearlyResponse.getBody()).hasSize(1);
-        
+
         assertThat(noneResponse.getBody()[0].repeat()).isEqualTo(Repeat.NONE);
         assertThat(dailyResponse.getBody()[0].repeat()).isEqualTo(Repeat.DAILY);
         assertThat(weeklyResponse.getBody()[0].repeat()).isEqualTo(Repeat.WEEKLY);
@@ -499,8 +507,9 @@ class EventControllerIntTest {
 
     @Test
     void testEventWithLongDescription() {
-        String longDescription = "This is a very long description that contains a lot of text to test how the system handles lengthy descriptions. ".repeat(10);
-        
+        String longDescription = "This is a very long description that contains a lot of text to test how the system handles lengthy descriptions. "
+                .repeat(10);
+
         Event longDescEvent = new Event(901,
                 1,
                 "Event with Long Description",
@@ -515,7 +524,7 @@ class EventControllerIntTest {
 
         ResponseEntity<Void> postResponse = restTemplate.postForEntity(baseUrl, longDescEvent, Void.class);
         assertThat(postResponse.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        
+
         // Verify the long description is preserved
         ResponseEntity<Event> getResponse = restTemplate.getForEntity(baseUrl + "/901", Event.class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
@@ -530,7 +539,7 @@ class EventControllerIntTest {
             new Event(1001,
                     1,
                     "Event with No Description",
-                    null,  // This should cause validation failure
+                    null, // This should cause validation failure
                     LocalDateTime.parse("2025-05-26T10:00:00"),
                     LocalDateTime.parse("2025-05-26T11:00:00"),
                     "test",
@@ -539,7 +548,7 @@ class EventControllerIntTest {
                     false,
                     "#ffffff");
         }).isInstanceOf(IllegalArgumentException.class)
-          .hasMessageContaining("All fields must be non-null");
+                .hasMessageContaining("All fields must be non-null");
     }
 
     @Test
@@ -556,9 +565,10 @@ class EventControllerIntTest {
                 false,
                 "#000000");
 
-        // Try to update a non-existent event - this should still return 204 due to current implementation
+        // Try to update a non-existent event - this should still return 204 due to
+        // current implementation
         restTemplate.put(baseUrl + "/9999", updateEvent);
-        
+
         // Verify the event still doesn't exist
         ResponseEntity<String> getResponse = restTemplate.getForEntity(baseUrl + "/9999", String.class);
         assertThat(getResponse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
@@ -571,12 +581,12 @@ class EventControllerIntTest {
                 LocalDateTime.parse("2025-05-28T10:00:00"),
                 LocalDateTime.parse("2025-05-28T11:00:00"),
                 "concurrent", "Location 1", Repeat.NONE, false, "#ff0000");
-        
+
         Event event2 = new Event(1102, 1, "Concurrent Event 2", "Second concurrent event",
                 LocalDateTime.parse("2025-05-28T11:00:00"),
                 LocalDateTime.parse("2025-05-28T12:00:00"),
                 "concurrent", "Location 2", Repeat.NONE, false, "#00ff00");
-        
+
         Event event3 = new Event(1103, 1, "Concurrent Event 3", "Third concurrent event",
                 LocalDateTime.parse("2025-05-28T12:00:00"),
                 LocalDateTime.parse("2025-05-28T13:00:00"),
@@ -586,16 +596,17 @@ class EventControllerIntTest {
         ResponseEntity<Void> response1 = restTemplate.postForEntity(baseUrl, event1, Void.class);
         ResponseEntity<Void> response2 = restTemplate.postForEntity(baseUrl, event2, Void.class);
         ResponseEntity<Void> response3 = restTemplate.postForEntity(baseUrl, event3, Void.class);
-        
+
         assertThat(response1.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response2.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(response3.getStatusCode()).isEqualTo(HttpStatus.CREATED);
-        
+
         // Verify all events exist and get last event ID
-        ResponseEntity<Event[]> concurrentEvents = restTemplate.getForEntity(baseUrl + "/getbytag/concurrent", Event[].class);
+        ResponseEntity<Event[]> concurrentEvents = restTemplate.getForEntity(baseUrl + "/getbytag/concurrent",
+                Event[].class);
         assertThat(concurrentEvents.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(concurrentEvents.getBody()).hasSize(3);
-        
+
         ResponseEntity<Integer> lastIdResponse = restTemplate.getForEntity(baseUrl + "/getlasteventid", Integer.class);
         assertThat(lastIdResponse.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(lastIdResponse.getBody()).isEqualTo(1103);

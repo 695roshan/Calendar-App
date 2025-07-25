@@ -86,7 +86,6 @@ public class UserController {
         }
         return users;
     }
-    
     // Update an user
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PutMapping("/api/users/{id}")

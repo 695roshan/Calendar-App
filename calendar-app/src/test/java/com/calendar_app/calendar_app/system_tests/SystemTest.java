@@ -168,9 +168,8 @@ public class SystemTest {
             assertThat(page.locator("h1")).containsText("Calendar");
             assertThat(page.getByTestId("calendar-container")).containsText("🌍 UTC");
             assertThat(page.getByTestId("profile-avatar")).containsText("JD");
-        }
-        // In the login page, if the user exists, log them in
-        else {
+            // In the login page, if the user exists, log them in
+        } else {
             assertThat(page.locator("#root")).containsText("Welcome back! Please sign in.");
             page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).click();
             page.getByRole(AriaRole.TEXTBOX, new Page.GetByRoleOptions().setName("Username")).fill("jdoe");
@@ -314,10 +313,8 @@ public class SystemTest {
         if (page.getByText("Welcome back! Please sign in.").count() == 1) {
             loginUser();
         }
-        // if there is no event with the title "test_event", create one
-        if (page.request().get("http://localhost:8080/api/events/getbytitle/test_event").status() == 404) {
-            createAnEvent();
-        }
+        page.request().delete("http://localhost:8080/api/events/1"); // Delete any existing event with ID 1
+        createAnEvent();
         assertThat(page.getByTestId("month-view")).containsText("test_event");
         page.getByText("test_event").click();
         assertThat(page.locator("form")).containsText("Delete");
@@ -528,7 +525,7 @@ public class SystemTest {
         page.getByText("No Repeat").click();
         page.getByLabel("All Day:").selectOption("normal");
         page.getByLabel("All Day:").selectOption("allDay");
-        //clear all filters
+        // clear all filters
         page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Clear")).click();
         assertThat(page.getByTestId("month-view")).containsText("test_event");
     }

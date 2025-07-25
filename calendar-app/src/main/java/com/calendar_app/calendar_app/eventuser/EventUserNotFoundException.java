@@ -8,11 +8,9 @@ public class EventUserNotFoundException extends RuntimeException {
     public EventUserNotFoundException() {
         super("EventUser not found");
     }
-    
     public EventUserNotFoundException(String message) {
         super(message);
     }
-    
     public EventUserNotFoundException(Integer eventId, Integer userId) {
         super("EventUser not found with eventId: " + eventId + " and userId: " + userId);
     }
