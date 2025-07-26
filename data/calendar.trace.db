@@ -588,3 +588,6 @@ Caused by: org.h2.jdbc.JdbcSQLNonTransientConnectionException: The connection wa
 	at org.h2.message.DbException.getJdbcSQLException(DbException.java:690)
 	at org.h2.message.DbException.getJdbcSQLException(DbException.java:489)
 	... 74 more
+2025-07-26 13:12:48.442264+02:00 jdbc[13]: exception
+org.h2.jdbc.JdbcSQLSyntaxErrorException: Syntax error in SQL statement "[*]DELET FROM EVENTS"; expected "DELETE, DROP"; SQL statement:
+DELET FROM EVENTS [42001-232]

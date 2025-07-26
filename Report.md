@@ -116,7 +116,7 @@ When the **monthly usage limit** of Claude Sonnet 4 was reached, GitHub Copilot 
 
 The LLM-based tools used throughout the project significantly improved development efficiency and quality, especially during planning, implementation, testing, and code review phases.
 
-- **OpenAI GPT-4 (ChatGPT)** was particularly effective during the planning stage. It helped convert high-level requirements into concrete **user stories** with relevant and actionable tasks. Most of the suggestions were directly usable and required minimal adjustments, helping to streamline early project scoping.
+- **OpenAI GPT-4 (via ChatGPT)** was particularly effective during the planning stage. It helped convert high-level requirements into concrete **user stories** with relevant and actionable tasks. Most of the suggestions were directly usable and required minimal adjustments, helping to streamline early project scoping.
 
   e.g.:  
   **Prompt:**  
@@ -166,13 +166,14 @@ The LLM-based tools used throughout the project significantly improved developme
   [Requirement 1](https://github.com/se2p/ss25-ai-lab-final-project-695roshan/issues/1),
   [Requirement 2](https://github.com/se2p/ss25-ai-lab-final-project-695roshan/issues/2)  
 
-  ![image info](./screenshots/chatgpt-1.png)
-  ![image info](./screenshots/chatgpt-2.png)  
+    ![image info](./screenshots/chatgpt-1.png)
+    ![image info](./screenshots/chatgpt-2.png)  
 - **Claude Sonnet 4 (used in agent mode via GitHub Copilot in VSCode)**, demonstrated strong contextual awareness during the coding and testing phase. It could:
   - Analyze the existing files in the project repository.
-  - Modify or generate code directly within those files.
+  - Modify or generate code directly within those files and create new files if requried.
   - Copy coding style from one file to another.
   - Operate with minimal input, often needing just short and high-level instructions.
+  - Add unit tests from missing lines in files based on coverage reports to increase the line coverage.
   - Provide a detailed summary of what was implemented and often these were saved in a markdown file. All AI generated markdown files can be found in: `calendar-app/docs` 
   - Suggest appropriate **CLI commands** to manually verify functionality (e.g., running tests or builds).
   - Read outputs from the terminal on running tests and fix the failed ones iteratively.
@@ -190,6 +191,8 @@ The LLM-based tools used throughout the project significantly improved developme
   - Analyze the **root cause** of the issue.
   - Automatically suggest and apply meaningful fixes.
   - Continue iterating on the solution based on additional prompts, behaving much like a collaborative developer.
+  - Create new files with only repeatedly failing tests to test and debug in isolation.
+  - Add debug statements to the code primarily for logging into the console (`console.log` or `System.out.println`) for the user to get an idea about the issue as well.
 
     eg:  
       **Prompt:** ● Calendar Component › Event Repetition Functionality › All-Day Repeated Events › handles all-day repeated events correctly  
@@ -228,3 +231,115 @@ Overall, the AI tools enhanced development speed, reduced cognitive load, and pr
 ---
 
 ## 4. Where did the AI-tools not work as intended?
+
+While the AI tools provided substantial assistance, several limitations affected their reliability in certain scenarios. Below are problems along with the strategies used to adapt or mitigate these issues:
+
+### 4.1 Overcomplication of Small Changes (especially CSS)  
+  Claude Sonnet 4 (in agent mode via GitHub Copilot in VSCode) occasionally over-engineered solutions for small layout or styling tweaks. For example, a simple alignment fix in CSS was often handled by suggesting complete rewrites of styled components or unnecessary abstraction layers.
+
+  ![image info](./screenshots/cs4-6.png)
+
+   **Adaptation**:  
+    To resolve this, I had to ask the model to simplify things and even had to **manually inspect the rendered styles and the corresponding CSS**. Once the actual problem was located (such as a alignment of form submit buttons, borders or paddings of elements, etc.), I would **pinpoint the exact issue myself** and prompt the model to fix that narrowly defined case instead of relying on broad automated rewrites. Even attaching a screenshot depicting the issue, failed to solve the issues for the frontend as the model was unable to detect the cause.
+
+  ![image info](./screenshots/cs4-7.png)
+
+### 4.2 GPT-4.1 false claims (in agent mode via GitHub Copilot in VSCode)  
+  GPT-4.1 occasionally claimed to have modified or added code in files that it hadn’t actually touched. This created confusion and frustration.
+
+  ![image info](./screenshots/gpt4-1.png)
+
+  **Adaptation**:  
+    I learned to **prompt assertively**, directly stating: *“You did not do anything!”*  
+    In many cases, I had to **repeat this correction multiple times** until the model did changes to the actual files. Over time, this improved the consistency of the output but required firm prompting.
+  
+  ![image info](./screenshots/gpt4-2.png)
+  
+### 4.3 Terminal Log Misinterpretation in Agent Mode (Claude Sonnet 4 and GPT-4.1)  
+  Both Claude Sonnet 4 and GPT-4.1 via GitHub Copilot in VSCode struggled to read test logs or console output from the terminal. Despite setting longer timeouts for slow-running tests or scripts, the models prematurely assumed that tests failed to start or were misconfigured.
+
+  ![image info](./screenshots/cs4-8.png)
+
+  ![image info](./screenshots/cs4-9.png)
+  **Adaptation**:  
+    There was **no consistent workaround** for this issue. I had to **manually copy and paste logs** into the chat to provide the necessary context. Occasionally, running tests in `--silent` or reduced-output mode helped avoid premature conclusions by the LLM, but this was not reliable. Most of the time, the model could not **wait for asynchronous output** and made incorrect assumptions, which required manual debugging outside the agent flow.
+  
+  
+These experiences highlighted both the promise and the current limitations of LLM-based development tools. In each case, carefully tuning the way I interacted with the models helped mitigate—but not entirely eliminate—friction.
+
+---
+
+## 5. Missing AI Tools
+
+While current AI tools significantly accelerated development and testing, several key limitations exposed areas where more advanced or purpose-built tools would have been beneficial. In particular, the following gaps stood out:
+
+- **AI that can visually and Functionally debug the frontend**:  
+  Existing models like OpenAI GPT-4.1 and Claude Sonnet 4 can reason about React components and CSS by analyzing code or interpreting textual descriptions. However, they fall short in **understanding the actual rendered frontend**, even when screenshots are provided. Their suggestions often rely on developer input and assumptions rather than direct visual inspection or DOM state.
+
+  A more effective AI tool would be able to:
+  - **Interact with the running frontend** in a browser-like environment.
+  - Visually detect layout or interaction issues.
+  - Modify both styling and logic accordingly.
+  - Validate the fix by rerendering or snapshot-testing the UI.
+
+- **LLMs that can wait for and fully parse terminal output**:  
+  Current AI agents (e.g., Claude Sonnet 4 and GPT-4.1 in GitHub Copilot) **cannot handle long-running terminal processes** or parse multi-line logs effectively. They often terminate too early or misunderstand what the logs indicate.
+
+  An ideal tool would:
+  - **Wait for asynchronous processes** like full test suites or builds to complete.
+  - **Understand and reason about long stack traces and error logs**.
+  - Suggest actionable changes without needing manual copying and pasting of logs into the prompt.
+
+- **AI that can reliably conduct system tests**:  
+  One major gap was the lack of a reliable AI-based solution to **automate end-to-end or system tests**. While tools like Playwright were used for system testing, setting up and executing these tests still required full manual effort.
+
+  A future tool that could:
+  - Write, run, and iterate on system-level test scripts autonomously.
+  - Handle authentication, navigation, and backend interaction flows.
+  - Validate UI and API interactions end-to-end.
+
+  would have significantly reduced manual effort and improved test coverage for critical workflows.
+
+These tools, if developed, would fill major gaps in the AI-assisted development lifecycle and push the boundary beyond localized code generation toward truly integrated and autonomous development support.
+
+## 6. Custom Features Overview
+
+The 3 custom features which were designed and implemented for the Calendar Application are listed below. 
+### 6.1 Coloring of Events
+
+**Description**:  
+This feature allows users to assign a color to each event. A set of 10 different pastel colors was added to the event creation and editing forms, and the selected color is saved to the event model in the backend. In the calendar UI, this color is rendered as the color for the event block, helping users visually distinguish between event types or categories.
+
+**Design Choices**:  
+A predefined set of colors was used to maintain visual consistency and prevent accessibility issues. The color value is persisted in the database and rendered dynamically in the frontend.
+
+**Related Issue**: [#14 - Event Color Coding](https://github.com/se2p/ss25-ai-lab-final-project-695roshan/issues/14)  
+**Pull Request**: [#20 - added calendar with daily, weekly and monthly views with option to add, edit and delete events by logged in user](https://github.com/se2p/ss25-ai-lab-final-project-695roshan/pull/20)
+
+---
+
+### 6.2 All-Day Events
+
+**Description**:  
+This feature allows users to mark an event as “All-Day” to indicate it spans the entire day without a defined start and end time. An "All-Day" checkbox was added to the event form. When selected, the time values are hidden and the event appears at the top of the calendar in the all-day section.
+
+**Design Choices**:  
+The backend model includes a boolean flag to represent whether an event is all-day. Conditional rendering logic in the frontend toggles visibility of time inputs. The calendar view uses this flag to render such events differently from time-specific ones.
+
+**Related Issue**: [#16 - All-Day Events](https://github.com/se2p/ss25-ai-lab-final-project-695roshan/issues/16)  
+**Pull Request**: [#20 - added calendar with daily, weekly and monthly views with option to add, edit and delete events by logged in user](https://github.com/se2p/ss25-ai-lab-final-project-695roshan/pull/20)
+
+---
+
+### 6.3 Event Filtering (Shared, Color, Tag, Recurrence)
+
+**Description**:  
+To enhance calendar usability, a filtering system was implemented. Users can filter events based on ownership (shared or not), assigned color, tags, all day events, or recurrence patterns. This allows focused viewing of specific subsets of events.
+
+**Design Choices**:  
+A filter panel was added to the calendar screen. Multiple values can be selected at the same time for each filter. The filter logic is implemented in the frontend to fetch filtered data. A "Clear Filters" button resets all filters and restores the default view.
+
+**Related Issue**: [#15 - Filter Events by Ownership, Tag, Color or Recurrence](https://github.com/se2p/ss25-ai-lab-final-project-695roshan/issues/15)  
+**Pull Request**: [#24 - Added event filter functionality](https://github.com/se2p/ss25-ai-lab-final-project-695roshan/pull/24)
+
+---
